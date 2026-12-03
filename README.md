@@ -1,0 +1,148 @@
+<p align="center"><img src="docs/logo.png" width="110" alt="TernDeck logo"></p>
+
+# TernDeck
+
+A Windows app that runs a **local AI model** on your own PC and keeps everything in one window:
+chat, model settings, a connection for coding agents, PC health, speed test and logs.
+
+It was made for **Ternary Bonsai 2.5 27B** on a laptop with an **8 GB NVIDIA GPU**, using
+the PrismML build of `llama-server` (llama.cpp). Nothing leaves your PC: the model listens on
+`127.0.0.1` only.
+
+> **Status: early release, tested on one laptop** (HP Victus 16, RTX 4070 Laptop 8 GB, 32 GB RAM,
+> Windows 11). See [what was tested and what was not](docs/TESTING.md). AMD and Intel GPUs are not tested.
+
+![Loading the model](docs/screenshots/loading.png)
+
+## What it does
+
+- **Chat inside the app.** The same chat page you get at `http://127.0.0.1:8080`.
+- **One-click Start / Stop**, with loading steps while the model starts.
+- **Context presets** for an 8 GB GPU (16K, 32K, 32K compressed, 64K).
+- **Context used bar.** Warns you before the model's memory of the chat is full.
+- **Agents page.** Addresses and API key for OpenAI-style and Claude-style tools, a
+  **Test connection** button (one question and one tool call), and a **Claude Code** setup.
+- **Health page.** Checks your PC (GPU, memory, driver, RAM, disk) and shows live GPU memory,
+  temperature and RAM. Has a **Speed test** button that prints a result you can copy.
+- **Keep laptop awake** while the model is writing a reply.
+- **Closes with the app.** The server ends when the app ends, even after a crash (Windows).
+- **Pop-ups** when the model is ready, when something fails, when the context fills up, and
+  when a test finishes. Optional Windows notifications (experimental).
+- **Report button.** Copies a clean system and log report for a bug report. Your API key
+  and Windows user name are hidden.
+- **Faster replies (MTP)** switch, off by default. It needs the optional `-mtp` model file (6.23 GB).
+  On the test laptop it gave **62 tokens/s instead of 36** in the Speed test, but it uses almost all of the
+  8 GB GPU memory (7.8 GB). Long chats with MTP on are not tested yet.
+
+## Screenshots
+
+These use **demo data** (a "DEMO DATA" label is shown in the app). Real numbers are in
+[docs/TESTING.md](docs/TESTING.md).
+
+| Model | Agents |
+|---|---|
+| ![Model page](docs/screenshots/demo-model.png) | ![Agents page](docs/screenshots/demo-agents.png) |
+| **Health** | **Logs** |
+| ![Health page](docs/screenshots/demo-health.png) | ![Logs page](docs/screenshots/demo-logs.png) |
+
+## Requirements
+
+- Windows 11 (64-bit; Windows 10 should work but is not tested) with the Microsoft Edge **WebView2 Runtime** (included in Windows 11).
+- An **NVIDIA GPU** with about 8 GB of memory, and a current NVIDIA driver.
+- 16 GB RAM or more (32 GB recommended for the 32K and 64K presets).
+- About 8 GB of free disk space for the model and server.
+
+The Health page checks these for you and says **Good**, **May be slow** or **Not supported**.
+The limits are estimates from one laptop.
+
+## Quick start
+
+1. Download **TernDeck.exe** from the [Releases](../../releases) page and put it in its own folder.
+   Windows SmartScreen may warn about an unknown app, because the file is not code-signed.
+   You can check the file against `SHA256SUMS.txt` in the release.
+2. Open the **Downloads** page in the app. Get:
+   - the **llama-server** zip from PrismML (CUDA build for Windows x64, plus the CUDA DLLs zip),
+     unzipped into one folder;
+   - the **model file** `Ternary-Bonsai-2.5-27B-PTQ1_0.gguf` (5.93 GB) into a models folder.
+3. Open **Model**, press **Browse** for `llama-server.exe` and for the model folder.
+4. Pick a preset and press **Start**. When the top says **Ready**, open **Chat**.
+5. The first time, the chat asks for an API key. Press **Copy API key** above the chat, paste
+   it into the chat's key box and save. This is needed once.
+
+### Presets (measured on the test laptop)
+
+| Preset | Where the chat memory lives | Reply speed |
+|---|---|---|
+| Fast chat - 16K (GPU) | GPU | about 33 tokens/s |
+| Agent - 32K (RAM) | RAM | about 9 tokens/s, slower on long chats |
+| **Agent - 32K compressed q8 (GPU)** | GPU, compressed | **about 32 to 36 tokens/s** |
+| Same, with MTP on | GPU, compressed | about 62 tokens/s in the Speed test (GPU memory 7.8 of 8 GB) |
+| Agent - 32K compressed q4 (GPU) | GPU, more compressed | experimental, not tested |
+| Large project - 64K (RAM) | RAM | not tested |
+
+Speed depends on your PC. Use the **Speed test** button to measure yours.
+
+## Using Claude Code with the model
+
+Claude Code is not made for non-Claude models and Anthropic does not support this setup. It works
+for small tasks (tested: creating and reading a file).
+
+1. Install Claude Code.
+2. In TernDeck open **Agents**, keep **Simple mode** on (best up to 32K) and press
+   **Write settings for a folder**. Pick your project folder.
+3. Open PowerShell in that folder, run `claude`, and answer the folder-trust question.
+
+If another tool has changed Claude Code's own settings file, the Health and Agents pages
+warn you. The folder settings file wins over it. More help: [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
+
+## Privacy and safety
+
+- The server listens on `127.0.0.1` only, and needs the API key. The key is stored as plain text in
+  `%APPDATA%\TernDeck\settings.json`. Do not share that file.
+- The app does not send data anywhere. It only talks to the local server. Links open in your browser
+  only when you press them.
+- The file `.claude\settings.local.json` that the app can write contains your API key too.
+  Claude Code keeps it out of git automatically, but do not share it.
+
+## Build from source
+
+You need Python 3.11 or newer.
+
+```
+cd app
+build.bat
+```
+
+The program appears in `app\dist\TernDeck.exe`. To run without building:
+
+```
+py -3 -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+.venv\Scripts\python.exe app.py
+```
+
+Set `TERNDECK_DEMO=1` to fill the app with sample data (used for the screenshots above).
+
+## Known limits
+
+- Tested only on Windows 11 with one NVIDIA laptop. Please report your results (see below).
+- MTP was tested only briefly (short Speed test). The q4 preset is not tested. Windows notifications worked on the test laptop but are still marked experimental.
+- The Windows `.exe` is not code-signed.
+- The app does not download files for you; it gives you the links.
+
+## Help the project: report your results
+
+Run the **Speed test** and press **Report for GitHub** on the Logs page, then paste the
+report into a new issue. The report shows your PC parts, the settings and the log, but not your
+API key or user name. Read it before posting.
+
+## Credits and licences
+
+- TernDeck is under the [MIT licence](LICENSE).
+- Ideas from [Strata](https://github.com/Niko1221/Strata) (MIT). See [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
+- Uses [pywebview](https://pywebview.flowrl.com/), [psutil](https://github.com/giampaolo/psutil) and PyInstaller.
+- The model and `llama-server` are **not** part of this project. They have their own licences:
+  check the [Ternary Bonsai model page](https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF)
+  and the [PrismML llama.cpp fork](https://github.com/PrismML-Eng/llama.cpp).
+- TernDeck is **not affiliated with or endorsed by** PrismML, Anthropic, llama.cpp or Microsoft.
+  "Claude" and "Claude Code" belong to Anthropic.

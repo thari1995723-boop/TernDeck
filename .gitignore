@@ -1,0 +1,12 @@
+# Python / build
+__pycache__/
+*.pyc
+.venv/
+build/
+dist/
+*.spec
+# Local files that must never be committed
+*.gguf
+settings.json
+panel.log
+.claude/settings.local.json

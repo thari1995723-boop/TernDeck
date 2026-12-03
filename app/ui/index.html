@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TernDeck</title>
+<link rel="icon" href="logo.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="splash">
+  <div class="splash-logo"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="tg2" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4f8cff"/>
+      <stop offset="1" stop-color="#22d3b0"/>
+    </linearGradient>
+  </defs>
+  <rect rx="56" fill="#16181d"/>
+  <rect x="6" y="6" width="244" height="244" rx="50" fill="none" stroke="url(#tg2)" stroke-width="4" opacity=".55"/>
+  <path d="M82 66H126A62 62 0 0 1 126 190H82Z" fill="none" stroke="url(#tg2)" stroke-width="18" stroke-linejoin="round"/>
+  <path d="M110 100L156 128L110 156Z" fill="url(#tg2)"/>
+  <g class="orbit">
+    <ellipse cx="128" cy="128" rx="108" ry="38" transform="rotate(-28 128 128)" fill="none" stroke="url(#tg2)" stroke-width="5" opacity=".75"/>
+    <circle cx="29" cy="165" r="10" fill="#e8eaf0"/>
+  </g>
+</svg>
+</div>
+  <div class="splash-name">TernDeck</div>
+  <div class="splash-text">Starting...</div>
+  <div class="bar slim"><i class="indeterminate"></i></div>
+</div>
+
+<nav id="menu">
+  <div class="brand"><img src="logo.svg" alt="" class="logo"><span>TernDeck <small id="version"></small></span></div>
+  <button class="tab active" data-page="chat">Chat</button>
+  <button class="tab" data-page="model">Model</button>
+  <button class="tab" data-page="agents">Agents</button>
+  <button class="tab" data-page="health">Health <span class="dot" id="health_dot"></span></button>
+  <button class="tab" data-page="logs">Logs</button>
+  <button class="tab" data-page="downloads">Downloads <span class="dot" id="downloads_dot"></span></button>
+</nav>
+
+<div id="main">
+  <header>
+    <div class="status"><span class="dot" id="status_dot"></span><span id="status">Starting the app...</span><span id="demo_chip" class="chip" hidden>DEMO DATA</span></div>
+    <div class="mini" title="Speed of the replies"><span id="top_speed">Speed: -</span><div class="bar"><i id="top_speed_bar"></i></div></div>
+    <div class="mini" title="How full the model's memory of the chat is"><span id="top_context">Context used: -</span><div class="bar"><i id="top_context_bar"></i></div></div>
+    <button id="start" class="primary" disabled>Start</button>
+    <button id="stop" disabled>Stop</button>
+  </header>
+  <div id="loadbar" class="bar slim" hidden><i class="indeterminate"></i></div>
+  <div id="banner" hidden>
+    <span>Settings changed. The model still runs with the old settings.</span>
+    <button id="restart" class="primary">Restart model</button>
+  </div>
+  <div id="warning" hidden></div>
+
+  <section id="page_chat" class="page">
+    <div id="chat_tools" hidden>
+      <span>If the chat asks for an API key: copy it, paste it there with Ctrl+V, and save. Only needed once.</span>
+      <button id="chat_key">Copy API key</button>
+      <button id="chat_reload">Reload chat</button>
+      <button id="chat_browser">Open in browser</button>
+    </div>
+    <div id="chat_empty">
+      <div class="card">
+        <h2 id="chat_title">The model is not running</h2>
+        <p id="chat_text">Press Start. The chat appears here when the model is ready.</p>
+        <ol id="load_steps" hidden></ol>
+        <p id="load_time" class="muted" hidden></p>
+        <button id="chat_start" class="primary" disabled>Start</button>
+      </div>
+    </div>
+    <iframe id="chat" title="Chat" hidden allow="clipboard-read; clipboard-write; microphone; fullscreen"></iframe>
+  </section>
+
+  <section id="page_model" class="page scroll" hidden>
+    <div class="card">
+      <h2>Files</h2>
+      <label>llama-server.exe</label>
+      <div class="row"><input id="server_exe" readonly><button id="browse_server">Browse</button></div>
+      <label>Model folder</label>
+      <div class="row"><input id="model_dir" readonly><button id="browse_folder">Browse</button></div>
+      <label for="model_name">Model file</label>
+      <div class="row"><select id="model_name"></select><button id="refresh">Refresh</button><button id="open_models">Open folder</button></div>
+      <p id="files_text"></p>
+    </div>
+    <div class="card">
+      <h2>Settings</h2>
+      <label for="preset">Context preset</label>
+      <div class="row"><select id="preset"></select></div>
+      <label for="port">Port</label>
+      <div class="row"><input id="port" class="short" inputmode="numeric"></div>
+      <label class="switch"><input type="checkbox" id="mtp"><span>Faster replies (MTP)</span></label>
+      <p id="mtp_note" class="muted"></p>
+      <label class="switch"><input type="checkbox" id="keep_awake"><span>Keep laptop awake while the model is replying</span></label>
+      <p class="muted">The screen may still turn off. Closing the lid or pressing the power button still puts the laptop to sleep.</p>
+    </div>
+    <div class="card">
+      <h2>Notifications and look</h2>
+      <label class="switch"><input type="checkbox" id="notify_app"><span>Pop-ups inside the app (model ready, problems, tests done, context filling up)</span></label>
+      <label class="switch"><input type="checkbox" id="notify_desktop"><span>Windows notifications when TernDeck is not in front (experimental)</span></label>
+      <p class="muted">With this on, you also get a notification when a long reply (over 20 seconds) has finished.</p>
+      <div class="row"><button id="test_notification">Send a test notification</button></div>
+      <label class="switch"><input type="checkbox" id="animations"><span>Animations</span></label>
+      <p class="muted">Animations also turn off by themselves when Windows "Animation effects" is off.</p>
+    </div>
+  </section>
+
+  <section id="page_agents" class="page scroll" hidden>
+    <div class="card">
+      <h2>Connect an agent</h2>
+      <label>OpenAI-style base URL</label>
+      <div class="row"><input id="api_openai" readonly><button data-copy="api_openai">Copy</button></div>
+      <label>Claude / Anthropic base URL</label>
+      <div class="row"><input id="api_base" readonly><button data-copy="api_base">Copy</button></div>
+      <label>API key</label>
+      <div class="row"><input id="api_key" type="password" readonly><button id="show_key">Show</button><button id="copy_key">Copy</button></div>
+      <p>Model name: <b id="api_model"></b></p>
+    </div>
+    <div class="card">
+      <h2>Claude Code</h2>
+      <label class="switch"><input type="checkbox" id="claude_simple"><span>Simple mode (recommended up to 32K)</span></label>
+      <p class="muted">Simple mode has only command, read and edit tools. It skips CLAUDE.md, skills, hooks and plugins.</p>
+      <p id="claude_conflict" class="notice" hidden></p>
+      <h3>Option 1: settings file for a folder (recommended)</h3>
+      <p class="muted">Writes <b>.claude\settings.local.json</b> in the folder you choose. Claude Code reads it first, so it works even if another tool changed Claude Code's own settings. Claude Code keeps this file out of git by itself. It contains your API key, so do not share it.</p>
+      <button id="claude_folder" class="primary">Write settings for a folder...</button>
+      <p id="claude_note" class="muted pre"></p>
+      <h3>Option 2: PowerShell setup</h3>
+      <button id="copy_claude">Copy Claude Code PowerShell setup</button>
+      <p class="muted">Paste it into a new PowerShell window in your project folder and press Enter. Copy it again after you change the preset or simple mode. It only works if Claude Code's own settings file does not set another address (see the warning above). Anthropic does not support Claude Code with non-Claude models.</p>
+      <p class="muted">First run with option 2 in simple mode: Claude Code asks "Do you want to use this API key?". Choose <b>Yes</b> with the Up arrow, then press Enter. It also asks if you trust the folder: choose Yes only for your own project.</p>
+    </div>
+    <div class="card">
+      <h2>Test connection</h2>
+      <p class="muted">Sends one question and one tool call to the model, in the format Claude Code uses.</p>
+      <button id="test" disabled>Test connection</button>
+      <pre id="test_text" class="plain"></pre>
+    </div>
+  </section>
+
+  <section id="page_health" class="page scroll" hidden>
+    <div class="card">
+      <h2><span class="dot" id="pc_dot"></span> <span id="pc_title">Checking your PC...</span></h2>
+      <div id="pc_items"></div>
+      <p class="muted">These limits are estimates from one tested laptop (RTX 4070 Laptop, 8 GB). AMD and Intel GPUs are not tested.</p>
+      <button id="pc_detect">Detect again</button>
+      <p id="health_claude" class="notice" hidden></p>
+    </div>
+    <div class="card">
+      <h2 id="health_title">Checking laptop health...</h2>
+      <p id="health_gpu" class="muted"></p>
+      <div id="meters"></div>
+      <p id="health_advice"></p>
+    </div>
+    <div class="card">
+      <div class="meter"><b id="speed">Speed: -</b><div class="bar"><i id="speed_bar"></i></div></div>
+      <p id="speed_detail" class="muted"></p>
+      <div class="meter"><b id="context">Context used: -</b><div class="bar"><i id="context_bar"></i></div></div>
+      <p id="context_advice"></p>
+    </div>
+    <div class="card">
+      <h2>Speed test</h2>
+      <p class="muted">Sends the same prompt 3 times and reads the server's own timings. Takes about half a minute. Run it with no chat in progress.</p>
+      <div class="row"><button id="bench" disabled>Run speed test</button><button id="copy_bench">Copy result</button></div>
+      <pre id="bench_text" class="plain"></pre>
+    </div>
+  </section>
+
+  <section id="page_logs" class="page" hidden>
+    <div class="toolbar">
+      <button id="show_report">Report for GitHub</button>
+      <button id="copy_log">Copy log</button>
+      <button id="open_logs">Log folder</button>
+      <button id="clear_log">Clear</button>
+    </div>
+    <pre id="log" tabindex="0"></pre>
+  </section>
+
+  <section id="page_downloads" class="page scroll" hidden>
+    <div id="downloads"></div>
+  </section>
+</div>
+
+<div id="toasts" aria-live="polite"></div>
+
+<div id="modal" hidden>
+  <div class="card dialog" role="dialog" aria-labelledby="report_title">
+    <h2 id="report_title">Report</h2>
+    <p>Press Copy report, then paste it into your GitHub issue or the chat. Read it first: it can contain file paths. Your API key and Windows user folder are hidden.</p>
+    <pre id="report" tabindex="0"></pre>
+    <div class="toolbar right"><button id="copy_report" class="primary">Copy report</button><button id="close_report">Close</button></div>
+  </div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
