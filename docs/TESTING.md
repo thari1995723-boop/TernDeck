@@ -112,7 +112,8 @@ llama-server was started by hand with `--mmproj Ternary-Bonsai-2.5-27B-mmproj-Q8
 | GPU memory | 7,033 of 8,188 MiB used (about 1.1 GB free) |
 | Log notes | `non-consecutive token position` lines appear for image tokens. They are normal. |
 
-The TernDeck 6.1 switch builds the same command. It was checked on Linux (logic and window), and still has to be tried on Windows.
+**TernDeck 6.1 on the same laptop (Image input switch on, MTP off):** the app started the server with the same flags by itself. The same photo and question gave a correct answer: 644 tokens read in 5.0 s (128 t/s), reply 304 tokens at 35.95 t/s, 8.5 s. Turning on Faster replies (MTP) turned Image input off, as designed.
+The server log also warns that Qwen-VL models "require at minimum 1024 image tokens" for grounding tasks (finding where things are). Plain descriptions worked without it. The option `--image-min-tokens 1024` is not used by TernDeck.
 
 ## 3. PowerShell commands used
 
@@ -187,7 +188,7 @@ Claude Code 2.1.332 was run on Linux against a fake server: Simple mode sends 3 
 
 ## 6. Not tested yet
 
-- **The Image input switch in TernDeck 6.1 on Windows.** The same command worked by hand, and the switch passed the Linux checks. Image input with MTP is blocked on purpose. Larger images, many images in one chat, and the BF16 vision file are not tested.
+- **Image input:** tested on one PC with one photo. Larger images, many images in one chat, grounding tasks (finding where things are) and the BF16 vision file are not tested. Image input with MTP is blocked on purpose.
 - **MTP on other PCs, with 64K context, or with other GPU programs running.** On the test laptop it worked with a long story and Claude Code at 32K, but only 0.2 to 0.3 GB of GPU memory stayed free.
 - **Windows notifications** passed on one PC (Windows 11). They stay marked experimental until more PCs confirm.
 - **The Windows clipboard backup** for the copy buttons. The copy buttons work, but the page's own copy may have done the job, so the backup path was not proven.
