@@ -35,6 +35,10 @@ the PrismML build of `llama-server` (llama.cpp). Nothing leaves your PC: the mod
   8 GB GPU memory (7.8 GB). A long story and a Claude Code test worked on this laptop at 32K (about 1.5 times faster
   in the long story), but only one PC was tested.
 
+- **Image input** switch, off by default. It needs the optional vision file
+  `Ternary-Bonsai-2.5-27B-mmproj-Q8_0.gguf` (0.63 GB) in the model folder. The vision part runs on the CPU.
+  It cannot be used together with MTP. Tested by hand on one PC (see `docs/TESTING.md`).
+
 ## Screenshots
 
 These use **demo data** (a "DEMO DATA" label is shown in the app). Real numbers are in

@@ -98,6 +98,22 @@ Each run writes 128 tokens, with temperature 0 and the prompt cache off.
 | Report for GitHub hides the Windows user folder and the API key | Pass |
 | Close with the app, no server left | Pass |
 
+### Image input test (2026-12-04, same laptop, MTP off, 32K q8)
+
+llama-server was started by hand with `--mmproj Ternary-Bonsai-2.5-27B-mmproj-Q8_0.gguf --no-mmproj-offload`
+(vision part on the CPU), then a photo of a black-and-tan dog on grass was attached in the chat with the question "What is in this image?".
+
+| What | Result |
+|---|---|
+| Answer | Correct: black-and-tan dog lying on grass, mouth open, yellow collar with a tag, fence, trees with yellow leaves, grey sky. Nothing invented. |
+| Reading the image and prompt | 644 tokens in 5.2 s (123 t/s, includes the vision part on the CPU) |
+| Reply speed | 35.6 t/s (same as text only) |
+| Whole answer | 16.4 s, 1,041 tokens, no crash |
+| GPU memory | 7,033 of 8,188 MiB used (about 1.1 GB free) |
+| Log notes | `non-consecutive token position` lines appear for image tokens. They are normal. |
+
+The TernDeck 6.1 switch builds the same command. It was checked on Linux (logic and window), and still has to be tried on Windows.
+
 ## 3. PowerShell commands used
 
 Keep awake (run in a normal PowerShell window; start a long reply in the chat; it prints the
@@ -164,12 +180,14 @@ these runs mean nothing. They test the app's logic.
 |---|---|---|
 | Server start/stop, API key, restart, logs, context bar, Claude snippet, keep-awake logic, crash messages, MTP switch logic | 41 | all pass |
 | v6 logic: settings move from the old name, PC rules, Claude settings files, Windows notification text, loading steps, pop-ups, speed test, demo mode | 52 | all pass |
-| v6 window (headless Qt browser): splash, loading steps, pop-ups, PC card, speed test button, Claude warning, switches, copy buttons, report, small window | 29 | all pass |
+| v6 window (headless Qt browser): splash, loading steps, pop-ups, PC card, speed test button, Claude warning, switches, copy buttons, report, small window, Image input switch | 30 | all pass |
+| v6.1 Image input logic: finding the vision file, command flags, MTP conflict, removed file, old server | 28 | all pass |
 
 Claude Code 2.1.332 was run on Linux against a fake server: Simple mode sends 3 tools (about 3.9K characters of tool text), full mode about 12 tools (about 49K characters). This is why Simple mode is recommended at 32K.
 
 ## 6. Not tested yet
 
+- **The Image input switch in TernDeck 6.1 on Windows.** The same command worked by hand, and the switch passed the Linux checks. Image input with MTP is blocked on purpose. Larger images, many images in one chat, and the BF16 vision file are not tested.
 - **MTP on other PCs, with 64K context, or with other GPU programs running.** On the test laptop it worked with a long story and Claude Code at 32K, but only 0.2 to 0.3 GB of GPU memory stayed free.
 - **Windows notifications** passed on one PC (Windows 11). They stay marked experimental until more PCs confirm.
 - **The Windows clipboard backup** for the copy buttons. The copy buttons work, but the page's own copy may have done the job, so the backup path was not proven.

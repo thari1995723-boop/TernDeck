@@ -17,7 +17,7 @@ import winjob
 LOG_LINES = 600
 TITLES = {"good": "Everything looks good", "watch": "Watch your laptop",
           "bad": "Something is wrong", "unknown": "Some readings are missing"}
-CHECKS = ("mtp", "keep_awake", "claude_simple", "notify_app", "notify_desktop", "animations")
+CHECKS = ("mtp", "vision", "keep_awake", "claude_simple", "notify_app", "notify_desktop", "animations")
 LONG_REPLY_SECONDS = 20          # a reply this long triggers "reply finished" when you are away
 DEMO_FLAG = "TERNDECK_DEMO"      # set to 1 to fill the app with sample data for screenshots
 
@@ -31,6 +31,7 @@ class Controller:
         self.stopping = False
         self.running_config = None
         self.running_mtp = False
+        self.running_vision = False
         self.starts = 0                 # counts server starts, so the chat page reloads
         self.ready = False
         self.status = ("Stopped", "unknown")
@@ -145,6 +146,13 @@ class Controller:
         with self.lock:
             if key in CHECKS:
                 self.settings[key] = bool(value)
+                # Image input and MTP need more GPU memory together than 8 GB has.
+                if key == "vision" and value and self.settings["mtp"]:
+                    self.settings["mtp"] = False
+                    self.add_log("Note: Image input and MTP cannot be used together, so MTP is now off.")
+                elif key == "mtp" and value and self.settings["vision"]:
+                    self.settings["vision"] = False
+                    self.add_log("Note: Image input and MTP cannot be used together, so Image input is now off.")
             elif key == "preset" and value in core.PRESETS:
                 self.settings[key] = value
             elif key == "model_name" and value in [name for name, _size in self.models]:
@@ -161,6 +169,7 @@ class Controller:
             if key == "model_dir":
                 self.refresh_models()
             self.check_mtp()
+            self.check_vision()
             self.save()
 
     def refresh_models(self):
@@ -179,6 +188,7 @@ class Controller:
                 saved = listed[0] if listed else ""
             self.settings["model_name"] = saved
             self.check_mtp()
+            self.check_vision()
             self.save()
 
     def check_mtp(self):
@@ -188,6 +198,25 @@ class Controller:
             self.settings["mtp"] = False
             self.add_log("Note: the -mtp model file was not found, so MTP is now off.")
             self.save()
+
+    def check_vision(self):
+        """Switch Image input off if its file is gone."""
+        if self.settings["vision"] and not core.find_mmproj(self.settings["model_dir"]):
+            self.settings["vision"] = False
+            self.add_log("Note: the image (mmproj) file was not found, so Image input is now off.")
+            self.save()
+
+    def vision_info(self) -> dict:
+        found = core.find_mmproj(self.settings["model_dir"])
+        if not found:
+            note = ("Not available. It needs the mmproj file in the model folder "
+                    f"({core.MMPROJ_NAME}). See Downloads.")
+        elif self.settings["vision"]:
+            note = (f"On. Start loads: {Path(found).name} (on the CPU, so images are read "
+                    "a little slower). Faster replies (MTP) is off while this is on.")
+        else:
+            note = f"Off. Found: {Path(found).name}"
+        return {"available": bool(found), "note": note}
 
     def mtp_info(self) -> dict:
         folder, name = self.settings["model_dir"], self.settings["model_name"]
@@ -210,13 +239,16 @@ class Controller:
     def model_to_run(self):
         """(full path of the file Start will load, use MTP)."""
         name, use_mtp = core.model_to_run(
-            self.settings["model_dir"], self.settings["model_name"], self.settings["mtp"])
+            self.settings["model_dir"], self.settings["model_name"],
+            self.settings["mtp"] and not self.settings["vision"])
         return str(Path(self.settings["model_dir"]) / name) if name else "", use_mtp
 
     def config(self):
         path, use_mtp = self.model_to_run()
+        mmproj = (core.find_mmproj(self.settings["model_dir"]) or "") \
+            if self.settings["vision"] else ""
         return (self.settings["server_exe"], path, self.settings["preset"],
-                self.settings["port"], use_mtp)
+                self.settings["port"], use_mtp, mmproj)
 
     def active_config(self):
         """The settings the server runs with, or the chosen ones when it is stopped."""
@@ -236,12 +268,13 @@ class Controller:
             if self.process is not None:
                 return
             self.check_mtp()
+            self.check_vision()
             level, text = self.check_files()
             if level == "bad":
                 self.fail(text)
                 return
             config = self.config()
-            exe, model_path, preset, port, use_mtp = config
+            exe, model_path, preset, port, use_mtp, mmproj = config
             if core.port_in_use(port):
                 self.fail(f"Port {port} is already in use. Close the other server "
                           "or change the port.")
@@ -250,7 +283,17 @@ class Controller:
                 self.fail("This llama-server is too old for MTP. Switch Faster replies "
                           "(MTP) off, then press Start.")
                 return
-            command = core.build_command(exe, model_path, preset, port, mtp=use_mtp)
+            if mmproj:
+                help_text = core.server_help(exe)
+                if core.lacks_vision(help_text):
+                    self.fail("This llama-server cannot read images. Switch Image input off, "
+                              "then press Start.")
+                    return
+                cpu = help_text is None or "--no-mmproj-offload" in help_text
+            else:
+                cpu = True
+            command = core.build_command(exe, model_path, preset, port, mtp=use_mtp,
+                                         mmproj=mmproj, mmproj_cpu=cpu)
             try:
                 process = subprocess.Popen(
                     command, cwd=str(Path(exe).parent),
@@ -268,6 +311,7 @@ class Controller:
                     job_error = str(e)
             self.process, self.stopping, self.ready = process, False, False
             self.running_config, self.running_mtp = config, use_mtp
+            self.running_vision = bool(mmproj)
             self.starts += 1
             self.stage, self.started_at = 0, time.monotonic()
             self._announced_ready, self._ctx_alert, self._busy_since = False, "good", None
@@ -620,6 +664,7 @@ class Controller:
     def _take_stats(self, process, health, gpu, ram):
         self.stats, self.have_stats = (gpu, ram), True
         self.check_mtp()            # the -mtp file may have been removed
+        self.check_vision()         # so may the mmproj file
         if process is None or process is not self.process or self.stopping:
             return
         self.ready = health == "ready"
@@ -628,7 +673,8 @@ class Controller:
             self.notify("good", "Model ready", f"Context {self.context_size():,} tokens. "
                         "You can chat now.")
         if self.ready:
-            extras = ", MTP on" if self.running_mtp else ""
+            extras = (", MTP on" if self.running_mtp else "") + \
+                (", Image input on" if self.running_vision else "")
             self.status = (f"Ready - context {self.context_size():,} tokens{extras}", "good")
         else:
             self.status = ("Loading the model...", "watch")
@@ -649,6 +695,8 @@ class Controller:
             message = f"Server stopped unexpectedly (code {process.returncode}). See the log."
         if mtp:
             message += " To go back, switch Faster replies (MTP) off and press Start."
+        if self.running_vision:
+            message += " To go back, switch Image input off and press Start."
         self.fail(message)
         self.report_number += 1
 
@@ -683,6 +731,7 @@ class Controller:
                 "models": [{"name": n, "label": f"{n}  ({size / 1e9:.2f} GB)"}
                            for n, size in self.models],
                 "mtp": self.mtp_info(),
+                "vision": self.vision_info(),
                 "files": {"level": level, "text": file_text},
                 "server": {
                     "status": self.status[0], "level": self.status[1], "running": running,

@@ -1,5 +1,13 @@
 # Changelog
 
+## 6.1 (Image input)
+- New **Image input** switch (Model page, off by default). The model can look at pictures in the chat.
+  It needs the optional vision file `Ternary-Bonsai-2.5-27B-mmproj-Q8_0.gguf` (0.63 GB) in the model folder.
+  The vision part runs on the CPU, so the GPU keeps its free memory; images are read a little slower.
+- Image input and Faster replies (MTP) cannot be on together (too much GPU memory for 8 GB). Turning one on turns the other off.
+- The switch turns itself off if the vision file is removed, and Start stops with a clear message if the llama-server is too old for images.
+- Downloads page lists the vision file.
+
 ## 6.0 (first public version, named TernDeck)
 - New name and logo (earlier versions were called Local Model Panel; your settings and saved chats are copied on the first run).
 - Loading animation and loading steps while the model starts. Animations can be turned off.

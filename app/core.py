@@ -19,7 +19,7 @@ from pathlib import Path
 import psutil
 
 APP_NAME = "TernDeck"
-APP_VERSION = "6.0"
+APP_VERSION = "6.1"
 OLD_APP_NAME = "LocalModelPanel"     # earlier versions; their settings are copied over once
 MODEL_ALIAS = "bonsai"
 HOST = "127.0.0.1"          # this laptop only
@@ -46,6 +46,9 @@ CACHE_TYPES = {
 # PrismML uses on NVIDIA GPUs (SPECULATIVE.md in their Bonsai-demo project).
 MTP_FLAGS = ["--spec-type", "draft-mtp", "--spec-draft-n-max", "3",
              "--spec-draft-p-min", "0.1"]
+# Image input: the vision part is a separate optional "mmproj" file. It runs on the CPU
+# (--no-mmproj-offload) so the GPU keeps its free memory.
+MMPROJ_NAME = "Ternary-Bonsai-2.5-27B-mmproj-Q8_0.gguf"
 CONTEXT_LIMITS = (75, 90)       # percent of context used: watch, bad
 
 # value < first = good, value <= second = watch, above = bad
@@ -74,6 +77,11 @@ DOWNLOADS = [
              "(6.23 GB). Save it in your model folder, next to the normal model file.",
      "links": [("Download file",
                 BONSAI_HF + "/resolve/main/Ternary-Bonsai-2.5-27B-PTQ1_0-mtp.gguf")]},
+    {"key": "vision", "title": "Image input file, mmproj (optional)", "status": None,
+     "note": "Only for the \"Image input\" switch. The vision part of the model (0.63 GB). Save "
+             "it in your model folder. Keep the file name as downloaded. It cannot be used "
+             "together with Faster replies (MTP).",
+     "links": [("Download file", BONSAI_HF + "/resolve/main/" + MMPROJ_NAME)]},
     {"key": "driver", "title": "NVIDIA driver", "status": "driver",
      "note": "Needed for the GPU readings and for CUDA. Skip it if the health box already "
              "shows your GPU.",
@@ -116,7 +124,7 @@ def load_settings() -> dict:
     migrate_old_settings()
     data = {"model_dir": "", "model_name": "", "server_exe": "",
             "port": 8080, "preset": DEFAULT_PRESET, "api_key": "",
-            "mtp": False, "keep_awake": True, "claude_simple": True,
+            "mtp": False, "vision": False, "keep_awake": True, "claude_simple": True,
             "notify_app": True, "notify_desktop": False, "animations": True}
     try:
         saved = json.loads(settings_path().read_text(encoding="utf-8"))
@@ -201,6 +209,7 @@ def build_report(settings: dict, status: str, errors, log_lines, gpu, ram,
         f"Model: {model}",
         f"Preset: {settings['preset']}   Port: {settings['port']}",
         f"Options: MTP switch {'on' if settings.get('mtp') else 'off'}, "
+        f"Image input {'on' if settings.get('vision') else 'off'}, "
         f"Claude simple mode {'on' if settings.get('claude_simple') else 'off'}",
         f"Context: {extra or 'no reading'}",
         f"Status: {status}",
@@ -273,6 +282,23 @@ def model_to_run(model_dir: str, name: str, mtp: bool):
     return normal or name, False
 
 
+def find_mmproj(model_dir: str):
+    """Full path of the vision (mmproj) file in the model folder, or None.
+    The Q8_0 file is preferred because it is smaller than the BF16 one."""
+    if not model_dir or not Path(model_dir).is_dir():
+        return None
+    try:
+        files = [f for f in Path(model_dir).iterdir()
+                 if f.is_file() and f.name.lower().endswith(".gguf")
+                 and "mmproj" in f.name.lower()]
+    except OSError:
+        return None
+    if not files:
+        return None
+    files.sort(key=lambda f: ("q8_0" not in f.name.lower(), f.name.lower()))
+    return str(files[0])
+
+
 def server_help(server_exe: str):
     """The text of "llama-server --help", or None if it cannot be read."""
     try:
@@ -291,8 +317,13 @@ def lacks_mtp(help_text) -> bool:
     return help_text is not None and "draft-mtp" not in help_text
 
 
+def lacks_vision(help_text) -> bool:
+    """True only if the help page was read and it does not list --mmproj."""
+    return help_text is not None and "--mmproj" not in help_text
+
+
 def build_command(server_exe: str, model_path: str, preset: str, port: int,
-                  mtp: bool = False) -> list:
+                  mtp: bool = False, mmproj: str = "", mmproj_cpu: bool = True) -> list:
     context, kv_on_gpu = PRESETS[preset]
     cmd = [server_exe, "-m", model_path, "-ngl", "99", "-c", str(context),
            "-np", "1", "--host", HOST, "--port", str(port),
@@ -304,6 +335,10 @@ def build_command(server_exe: str, model_path: str, preset: str, port: int,
         cmd += ["--cache-type-k", cache_type, "--cache-type-v", cache_type]
     if mtp:
         cmd += MTP_FLAGS
+    if mmproj:
+        cmd += ["--mmproj", mmproj]
+        if mmproj_cpu:
+            cmd.append("--no-mmproj-offload")
     return cmd
 
 
