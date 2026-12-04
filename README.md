@@ -32,7 +32,8 @@ the PrismML build of `llama-server` (llama.cpp). Nothing leaves your PC: the mod
   and Windows user name are hidden.
 - **Faster replies (MTP)** switch, off by default. It needs the optional `-mtp` model file (6.23 GB).
   On the test laptop it gave **62 tokens/s instead of 36** in the Speed test, but it uses almost all of the
-  8 GB GPU memory (7.8 GB). Long chats with MTP on are not tested yet.
+  8 GB GPU memory (7.8 GB). A long story and a Claude Code test worked on this laptop at 32K (about 1.5 times faster
+  in the long story), but only one PC was tested.
 
 ## Screenshots
 
@@ -126,7 +127,7 @@ Set `TERNDECK_DEMO=1` to fill the app with sample data (used for the screenshots
 ## Known limits
 
 - Tested only on Windows 11 with one NVIDIA laptop. Please report your results (see below).
-- MTP was tested only briefly (short Speed test). The q4 preset is not tested. Windows notifications worked on the test laptop but are still marked experimental.
+- MTP was tested on one PC only (Speed test, long story, Claude Code at 32K). It leaves almost no free GPU memory. The q4 preset is not tested. Windows notifications worked on the test laptop but are still marked experimental.
 - The Windows `.exe` is not code-signed.
 - The app does not download files for you; it gives you the links.
 

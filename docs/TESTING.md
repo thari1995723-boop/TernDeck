@@ -39,7 +39,16 @@ Speed is "tokens per second" while the model writes its reply (higher is faster)
 
 MTP ("Faster replies") on the same laptop and the same Speed test: **62.2 t/s instead of 36.1 t/s (about 1.7 times faster)**.
 The server reported that 55% of the draft guesses were accepted. GPU memory rose to **7.8 of 8.0 GB** (it was 6.9 GB without MTP during the long story), so the app showed its red "GPU memory full" warning. It still ran. Prompt reading was a little slower (584 against 690 t/s).
-Limits of this result: it is one short test with a fixed prompt, and the long-prompt and long-chat cases with MTP on were **not tested yet**. Speed gains from MTP change with the kind of text, so real chats may differ.
+Limits of this result: the Speed test is one short test with a fixed prompt. Speed gains from MTP change with the kind of text, so real chats may differ.
+
+**MTP safety test (2026-12-04, same laptop, 32K q8, MTP on):**
+
+| Case | Result |
+|---|---|
+| Long story in the chat (two long generations) | No crash, no out-of-memory. 48.6 to 53.0 t/s (about 33 t/s without MTP, so about 1.5 times faster). Draft acceptance 36% and 45%. GPU memory 7.7 to 7.8 of 8.0 GB. The app showed its red "GPU memory full" warning, but the model kept working. |
+| Claude Code (Simple mode) asked to create `hello4.txt` with the text `MTP test` and read it | **Worked.** The file was created with the right text. A 7,214-token prompt was read at 734 t/s. Replies ran at 50 to 65 t/s. Draft acceptance 47% to 87% (higher on short, predictable text). The app still said Ready. |
+
+So on this PC, MTP is safe for long chats and Claude Code at 32K, but the GPU has almost no spare memory (about 0.2 to 0.3 GB). Closing other programs that use the GPU (games, video, browsers with hardware acceleration) is wise.
 
 During the long story (without MTP): GPU memory 6.9 of 8.0 GB, GPU temperature 64 C, RAM 20.5 of 31.7 GB.
 
@@ -161,7 +170,7 @@ Claude Code 2.1.332 was run on Linux against a fake server: Simple mode sends 3 
 
 ## 6. Not tested yet
 
-- **MTP with long prompts or long chats.** The short Speed test worked, but with only 0.2 GB of GPU memory left a long prompt could run out of memory. Not tested yet. Claude Code with MTP on is not tested either.
+- **MTP on other PCs, with 64K context, or with other GPU programs running.** On the test laptop it worked with a long story and Claude Code at 32K, but only 0.2 to 0.3 GB of GPU memory stayed free.
 - **Windows notifications** passed on one PC (Windows 11). They stay marked experimental until more PCs confirm.
 - **The Windows clipboard backup** for the copy buttons. The copy buttons work, but the page's own copy may have done the job, so the backup path was not proven.
 - AMD and Intel GPUs, Windows 10, other NVIDIA cards.
