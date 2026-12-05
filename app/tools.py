@@ -245,10 +245,20 @@ def _search_ddgs(query: str) -> list:
     except ImportError:
         raise ToolError("Keyless search needs the ddgs library, which is not in this build. "
                         "Choose a search service with an API key instead.")
-    try:
-        found = DDGS().text(query, max_results=MAX_RESULTS)
-    except Exception as e:                       # the library raises many kinds of errors
-        raise ToolError(f"Keyless search failed ({type(e).__name__}). The search engines may be blocking it "
+    found, last = None, None
+    for backend in ("auto", "duckduckgo", "bing", "brave"):    # try another engine if one is blocked
+        try:
+            try:
+                client = DDGS(timeout=20)
+            except TypeError:
+                client = DDGS()
+            found = client.text(query, max_results=MAX_RESULTS, backend=backend)
+            if found:
+                break
+        except Exception as e:                   # the library raises many kinds of errors
+            last = e
+    if not found and last is not None:
+        raise ToolError(f"Keyless search failed ({type(last).__name__}). The search engines may be blocking it "
                         "for now. Try again later or choose a service with an API key.")
     return [{"title": r.get("title"), "url": r.get("href"), "snippet": r.get("body")} for r in found or []]
 
