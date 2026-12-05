@@ -22,3 +22,14 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+----------------------------------------------------------------------
+ddgs (optional, installed by build.bat when available)
+MIT License. https://pypi.org/project/ddgs/
+Used only for the experimental keyless web search. Its authors state it is
+for educational purposes; it can be blocked or rate limited.
+
+Groq Code CLI (design reference only, no code copied)
+MIT License. https://github.com/build-with-groq/groq-code-cli
+The idea of an agent loop with tools and approvals in TernDeck chat was
+inspired by this project.

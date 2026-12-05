@@ -51,5 +51,13 @@ The compact window must equal the real context (32768 for the 32K presets) and t
 ## The laptop went to sleep during a long reply
 **Keep laptop awake** only stops idle sleep. Closing the lid or pressing the power button still sleeps the laptop.
 
+## Web search says "blocked" or finds nothing
+- The keyless option (`ddgs`) is experimental. Search sites can block it or limit how often you use it. Wait a few minutes, or choose Tavily, Serper, Brave, Exa, Jina or your own SearXNG on the Agents page and press **Test search**.
+- "ddgs is not installed": the exe was built without it. Run `build.bat` again with internet on, or use a search service with a key.
+- Private or local addresses (for example `192.168...`) are blocked on purpose.
+
+## TernDeck chat does not use tools
+Turn on **Use tools** above the message box, and check the model is running. Small models sometimes ignore tools; try again with a clearer request.
+
 ## Reset everything
 Close the app and delete the folder `%APPDATA%\TernDeck`. This removes settings, the API key and saved chats. Your model files are not touched.

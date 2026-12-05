@@ -16,9 +16,9 @@ the PrismML build of `llama-server` (llama.cpp). Nothing leaves your PC: the mod
 
 ## What it does
 
-- **Chat inside the app.** The same chat page you get at `http://127.0.0.1:8080`.
+- **Chat inside the app.** "Chat" is the same page you get at `http://127.0.0.1:8080`. **TernDeck chat (beta)** is our own chat, see below.
 - **One-click Start / Stop**, with loading steps while the model starts.
-- **Context presets** for an 8 GB GPU (16K, 32K, 32K compressed, 64K).
+- **Context slider** (8K to 64K) and **chat memory compression** (off, light q8, strong q4). TernDeck decides **automatically** whether the chat memory goes on the GPU (fast) or in RAM (slower) and tells you why. Quick presets are still there under Advanced.
 - **Context used bar.** Warns you before the model's memory of the chat is full.
 - **Agents page.** Addresses and API key for OpenAI-style and Claude-style tools, a
   **Test connection** button (one question and one tool call), and a **Claude Code** setup.
@@ -38,6 +38,19 @@ the PrismML build of `llama-server` (llama.cpp). Nothing leaves your PC: the mod
 - **Image input** switch, off by default. It needs the optional vision file
   `Ternary-Bonsai-2.5-27B-mmproj-Q8_0.gguf` (0.63 GB) in the model folder. The vision part runs on the CPU.
   It cannot be used together with MTP. Tested by hand on one PC (see `docs/TESTING.md`).
+
+## TernDeck chat (beta)
+
+A second chat tab, built into the app. It talks to the local model directly and keeps your chats as plain files:
+
+- Streaming replies, **Stop**, a folding "Thinking" section, code blocks with a copy button, and pictures (with Image input on).
+- **Memory folder** you choose (default: `%APPDATA%\TernDeck\memory`). It holds your chats (`chats\*.json`), a `memory.md` notes file you can edit, and research reports.
+- **Automatic summary.** After a reply, when the context passes 90%, the model writes a short summary. It is saved to `memory.md`, and the chat goes on with the summary plus your last messages. A reply is never cut in the middle. You can turn this off on the Model page.
+- **Use tools** switch (off by default): web search, GitHub (search, repository, README, licence), a project folder for reading and writing files, and optional downloads. Writing a file and downloading a file **always ask you first**. Downloaded files are never run. Web text is marked as untrusted.
+- **Research mode:** you give a topic, the model plans searches, reads pages and GitHub repositories, and writes a report with sources into the memory folder. It uses at most 10 searches and 15 pages. Check important facts yourself.
+- **Web search services** (Agents page): keyless (experimental, uses the optional [`ddgs`](https://pypi.org/project/ddgs/) library; it can be blocked), Tavily, Serper, Brave, Exa, Jina, or your own SearXNG. Free tiers change, so check each service's site.
+
+The classic chat stays as it was. See [docs/TESTING.md](docs/TESTING.md) for what is tested.
 
 ## Screenshots
 

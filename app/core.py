@@ -19,7 +19,7 @@ from pathlib import Path
 import psutil
 
 APP_NAME = "TernDeck"
-APP_VERSION = "6.1"
+APP_VERSION = "7.0"
 OLD_APP_NAME = "LocalModelPanel"     # earlier versions; their settings are copied over once
 MODEL_ALIAS = "bonsai"
 HOST = "127.0.0.1"          # this laptop only
@@ -46,6 +46,97 @@ CACHE_TYPES = {
 # PrismML uses on NVIDIA GPUs (SPECULATIVE.md in their Bonsai-demo project).
 MTP_FLAGS = ["--spec-type", "draft-mtp", "--spec-draft-n-max", "3",
              "--spec-draft-p-min", "0.1"]
+# ---- context slider, cache compression and automatic memory placement ----
+CONTEXT_STEPS = (8192, 16384, 24576, 32768, 40960, 49152, 57344, 65536)
+DEFAULT_CONTEXT = 32768
+# cache type: (menu text, bits per value). f16 = no compression.
+CACHE_LEVELS = {
+    "f16": ("Off (f16): best quality, most memory", 16.0),
+    "q8_0": ("Light (q8): recommended", 8.5),
+    "q4_0": ("Strong (q4): smallest, not tested yet", 4.5),
+}
+DEFAULT_CACHE = "q8_0"
+PLACEMENTS = ("auto", "gpu", "ram")
+# Estimates, in MiB. The cache of Ternary Bonsai 27B takes about 64 KiB per token when
+# it is not compressed. The numbers fit what was measured on an 8 GB laptop
+# (32K, q8, GPU: 7.0 GB used; with MTP: 7.8 GB).
+KV_F16_MIB_PER_TOKEN = 0.0625
+GPU_RESERVE_MIB = 900           # Windows desktop, compute buffers, safety margin
+MTP_EXTRA_MIB = 450             # the MTP file is bigger and keeps a small extra cache
+
+# Quick presets: name -> (context, cache type, placement)
+PRESET_PROFILES = {
+    "Fast chat - 16K (GPU)": (16384, "f16", "gpu"),
+    "Agent - 32K (RAM)": (32768, "f16", "ram"),
+    "Agent - 32K compressed q8 (GPU)": (32768, "q8_0", "gpu"),
+    "Agent - 32K compressed q4 (GPU)": (32768, "q4_0", "gpu"),
+    "Large project - 64K (RAM)": (65536, "f16", "ram"),
+}
+
+
+def default_memory_dir() -> Path:
+    return settings_path().parent / "memory"
+
+
+def nearest_context(value) -> int:
+    """The slider step closest to a number (default if it is not a number)."""
+    try:
+        number = int(value)
+    except (TypeError, ValueError):
+        return DEFAULT_CONTEXT
+    return min(CONTEXT_STEPS, key=lambda step: abs(step - number))
+
+
+def kv_mib(context: int, cache: str) -> float:
+    return context * KV_F16_MIB_PER_TOKEN * CACHE_LEVELS.get(cache, CACHE_LEVELS["f16"])[1] / 16
+
+
+def resolve_profile(context: int, cache: str, placement: str, vram_mib, model_bytes: int,
+                    mtp: bool = False) -> dict:
+    """Decide where the chat memory (KV cache) lives and say why, in plain words.
+    Returns {"context", "cache", "kv_on_gpu", "where", "level", "message"}."""
+    context = nearest_context(context)
+    cache = cache if cache in CACHE_LEVELS else DEFAULT_CACHE
+    kv = kv_mib(context, cache)
+    free = None
+    if vram_mib:
+        free = vram_mib - GPU_RESERVE_MIB - model_bytes / 1048576 - (MTP_EXTRA_MIB if mtp else 0) - kv
+    if placement == "gpu":
+        where = "gpu"
+        if free is not None and free < 0:
+            level, why = "bad", (f"Chat memory on the GPU (you chose this). It needs about {kv / 1024:.1f} GB "
+                                 "and probably does not fit. Choose Auto, a smaller context or more compression.")
+        else:
+            level, why = "good", f"Chat memory on the GPU (you chose this): fast. About {kv / 1024:.1f} GB."
+    elif placement == "ram":
+        where, level = "ram", "watch"
+        why = f"Chat memory in RAM (you chose this): slower, about 4 times. About {kv / 1024:.1f} GB of RAM."
+    elif free is None:
+        where, level = "ram", "watch"
+        why = "Chat memory in RAM (slower): the GPU memory size is not known yet."
+    elif free >= 0:
+        where, level = "gpu", "good"
+        why = (f"Chat memory on the GPU: fast. It needs about {kv / 1024:.1f} GB and "
+               f"about {free / 1024:.1f} GB should stay free.")
+    else:
+        where, level = "ram", "watch"
+        why = (f"Chat memory in RAM: slower. It needs about {kv / 1024:.1f} GB, "
+               "too much for your GPU. A smaller context or more compression can bring it back to the GPU.")
+    if cache == "q4_0":
+        why += " Strong compression (q4) is not tested yet."
+    return {"context": context, "cache": cache, "kv_on_gpu": where == "gpu",
+            "where": where, "level": level, "message": why}
+
+
+def profile_label(profile) -> str:
+    """Short text for a profile tuple (context, cache, kv_on_gpu)."""
+    context, cache, on_gpu = profile
+    for name, (c, k, p) in PRESET_PROFILES.items():
+        if (c, k) == (context, cache) and (p == "gpu") == on_gpu:
+            return name
+    return f"Custom - {context // 1024}K {cache} ({'GPU' if on_gpu else 'RAM'})"
+
+
 # Image input: the vision part is a separate optional "mmproj" file. It runs on the CPU
 # (--no-mmproj-offload) so the GPU keeps its free memory.
 MMPROJ_NAME = "Ternary-Bonsai-2.5-27B-mmproj-Q8_0.gguf"
@@ -124,15 +215,36 @@ def load_settings() -> dict:
     migrate_old_settings()
     data = {"model_dir": "", "model_name": "", "server_exe": "",
             "port": 8080, "preset": DEFAULT_PRESET, "api_key": "",
-            "mtp": False, "vision": False, "keep_awake": True, "claude_simple": True,
+            "context": DEFAULT_CONTEXT, "cache": DEFAULT_CACHE, "placement": "auto",
+            "mtp": False, "vision": False, "memory_dir": "", "auto_summary": True,
+            "agent_folder": "", "search_provider": "keyless", "search_key": "", "searxng_url": "",
+            "github_token": "", "allow_downloads": False,
+            "summary_at": 90, "keep_awake": True, "claude_simple": True,
             "notify_app": True, "notify_desktop": False, "animations": True}
+    saved_keys = set()
     try:
         saved = json.loads(settings_path().read_text(encoding="utf-8"))
         data.update({k: v for k, v in saved.items() if k in data})
+        saved_keys = set(saved)
     except (OSError, ValueError, AttributeError):
         pass
     if data["preset"] not in PRESETS:
         data["preset"] = DEFAULT_PRESET
+    if "preset" in saved_keys and "context" not in saved_keys:
+        # Settings from an older version: turn the saved preset into the new settings.
+        context, cache, placement = PRESET_PROFILES[data["preset"]]
+        data.update(context=context, cache=cache, placement=placement)
+    data["context"] = nearest_context(data["context"])
+    try:
+        data["summary_at"] = min(98, max(50, int(data["summary_at"])))
+    except (TypeError, ValueError):
+        data["summary_at"] = 90
+    if not isinstance(data["memory_dir"], str):
+        data["memory_dir"] = ""
+    if data["cache"] not in CACHE_LEVELS:
+        data["cache"] = DEFAULT_CACHE
+    if data["placement"] not in PLACEMENTS:
+        data["placement"] = "auto"
     if not data["api_key"]:
         data["api_key"] = "local-" + secrets.token_urlsafe(18)
     return data
@@ -322,15 +434,21 @@ def lacks_vision(help_text) -> bool:
     return help_text is not None and "--mmproj" not in help_text
 
 
-def build_command(server_exe: str, model_path: str, preset: str, port: int,
+def build_command(server_exe: str, model_path: str, profile, port: int,
                   mtp: bool = False, mmproj: str = "", mmproj_cpu: bool = True) -> list:
-    context, kv_on_gpu = PRESETS[preset]
+    """profile: a preset name, or a tuple (context, cache type or None, chat memory on GPU?)."""
+    if isinstance(profile, str):
+        context, kv_on_gpu = PRESETS[profile]
+        cache_type = CACHE_TYPES.get(profile)
+    else:
+        context, cache_type, kv_on_gpu = profile
+        if cache_type == "f16":
+            cache_type = None
     cmd = [server_exe, "-m", model_path, "-ngl", "99", "-c", str(context),
            "-np", "1", "--host", HOST, "--port", str(port),
            "--alias", MODEL_ALIAS, "--min-p", "0"]
     if not kv_on_gpu:
         cmd.append("--no-kv-offload")
-    cache_type = CACHE_TYPES.get(preset)
     if cache_type:
         cmd += ["--cache-type-k", cache_type, "--cache-type-v", cache_type]
     if mtp:
@@ -587,23 +705,32 @@ def level(kind: str, value) -> str:
     return "watch" if value <= watch else "bad"
 
 
-def assess(gpu, ram):
-    """Return (levels per item, overall level, list of advice messages)."""
+def assess(gpu, ram, tight_ok: bool = False):
+    """Return (levels per item, overall level, list of advice messages).
+    tight_ok: the model is running fine with Faster replies (MTP) or Image input, which use
+    almost all GPU memory on purpose. Full GPU memory is then shown as a watch, not as bad."""
     levels = {"gpu_temp": "unknown", "gpu_mem": "unknown",
               "ram": level("ram", ram["percent"])}
     if gpu:
         levels["gpu_temp"] = level("gpu_temp", gpu["temp"])
         if gpu["mem_used"] is not None and gpu["mem_total"]:
             levels["gpu_mem"] = level("gpu_mem", 100 * gpu["mem_used"] / gpu["mem_total"])
+    tight = bool(tight_ok and levels["gpu_mem"] == "bad")
+    if tight:
+        levels["gpu_mem"] = "watch"
     advice = {
         ("gpu_temp", "watch"): "GPU is warm. Check that the laptop vents are clear.",
         ("gpu_temp", "bad"): "GPU is too hot. Stop the model and let the laptop cool.",
         ("gpu_mem", "watch"): "GPU memory is nearly full. Close video or game apps.",
-        ("gpu_mem", "bad"): "GPU memory full: use a RAM preset, a lower context, or close apps.",
+        ("gpu_mem", "bad"): "GPU memory full: use a smaller context, more compression, or close apps.",
         ("ram", "watch"): "RAM is getting full. Close apps you do not need.",
         ("ram", "bad"): "RAM is almost full. Lower the context or close apps.",
     }
     messages = [advice[(k, v)] for k, v in levels.items() if (k, v) in advice]
+    if tight:
+        messages = [m for m in messages if m != advice[("gpu_mem", "watch")]]
+        messages.append("Tight but working: GPU memory is almost full, and the model runs fine. "
+                        "This is normal with Faster replies (MTP). Close other GPU apps (games, video).")
     if not gpu:
         messages.append("GPU status unavailable (nvidia-smi did not answer).")
     values = levels.values()

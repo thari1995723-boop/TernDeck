@@ -183,10 +183,16 @@ these runs mean nothing. They test the app's logic.
 | v6 logic: settings move from the old name, PC rules, Claude settings files, Windows notification text, loading steps, pop-ups, speed test, demo mode | 52 | all pass |
 | v6 window (headless Qt browser): splash, loading steps, pop-ups, PC card, speed test button, Claude warning, switches, copy buttons, report, small window, Image input switch | 30 | all pass |
 | v6.1 Image input logic: finding the vision file, command flags, MTP conflict, removed file, old server | 28 | all pass |
+| v7 settings: context slider, compression, automatic GPU or RAM plan, presets migration | part1.py | all pass |
+| v7 chat store, memory folder, automatic summary | part2.py | all pass |
+| v7 tools: search providers, GitHub, files, downloads, approvals, private-address block, Research | 99 | all pass |
+| v7 window tests: settings page, TernDeck chat, tools card | 40 + 50 | all pass |
 
 Claude Code 2.1.332 was run on Linux against a fake server: Simple mode sends 3 tools (about 3.9K characters of tool text), full mode about 12 tools (about 49K characters). This is why Simple mode is recommended at 32K.
 
 ## 6. Not tested yet
+
+All 7.0 features still need a test on Windows: slider and compression with the real model, TernDeck chat, memory folder, automatic summary, search (keyless `ddgs` inside the built exe), GitHub tools, downloads, and Research. The Exa and Jina request formats are written from their documentation and not tried with a real key.
 
 - **Image input:** tested on one PC with one photo. Larger images, many images in one chat, grounding tasks (finding where things are) and the BF16 vision file are not tested. Image input with MTP is blocked on purpose.
 - **MTP on other PCs, with 64K context, or with other GPU programs running.** On the test laptop it worked with a long story and Claude Code at 32K, but only 0.2 to 0.3 GB of GPU memory stayed free.

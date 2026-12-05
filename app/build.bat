@@ -6,7 +6,11 @@ if errorlevel 1 goto fail
 if errorlevel 1 goto fail
 .venv\Scripts\python.exe -m pip install -r requirements.txt
 if errorlevel 1 goto fail
-.venv\Scripts\python.exe -m PyInstaller --noconfirm --clean --onefile --windowed --icon terndeck.ico --add-data "ui;ui" --name TernDeck app.py
+rem Keyless web search (optional): the build still works without it.
+set EXTRA=
+.venv\Scripts\python.exe -m pip install ddgs
+if errorlevel 1 (echo Keyless search library not installed. The app still works, search needs an API key.) else set EXTRA=--collect-all ddgs
+.venv\Scripts\python.exe -m PyInstaller --noconfirm --clean --onefile --windowed --icon terndeck.ico --add-data "ui;ui" %EXTRA% --name TernDeck app.py
 if errorlevel 1 goto fail
 echo.
 echo Done: dist\TernDeck.exe

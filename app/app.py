@@ -129,6 +129,66 @@ class Api:
         if folder:
             self._c.write_claude_folder(folder)
 
+    # TernDeck chat: saved chats and memory notes (plain files in the memory folder)
+    def chat_list(self):
+        return self._c.chat_list()
+
+    def chat_load(self, chat_id):
+        return self._c.chat_load(chat_id)
+
+    def chat_save(self, chat):
+        return self._c.chat_save(chat)
+
+    def chat_delete(self, chat_id):
+        return self._c.chat_delete(chat_id)
+
+    def memory_read(self):
+        return self._c.memory_read()
+
+    def memory_prompt(self):
+        return self._c.memory_prompt()
+
+    def memory_write(self, text):
+        return self._c.memory_write(text)
+
+    def memory_add(self, title, summary):
+        return self._c.memory_add(title, summary)
+
+    def tool_schemas(self, research=False):
+        return self._c.tool_schemas(research)
+
+    def tool_describe(self, name, args):
+        return self._c.tool_describe(name, args)
+
+    def tool_run(self, name, args, approved=False):
+        return self._c.tool_run(name, args, approved)
+
+    def test_search(self):
+        return self._c.test_search()
+
+    def save_report(self, title, text):
+        return self._c.save_report(title, text)
+
+    def browse_agent_folder(self):
+        path = self._pick("FOLDER", self._c.settings["agent_folder"] or self._c.memory_folder(), ())
+        if path:
+            self._c.set_value("agent_folder", path)
+
+    def open_reports_folder(self):
+        folder = Path(self._c.memory_folder()) / "reports"
+        folder.mkdir(parents=True, exist_ok=True)
+        self._open_folder(str(folder))
+
+    def browse_memory_folder(self):
+        path = self._pick("FOLDER", self._c.memory_folder(), ())
+        if path:
+            self._c.set_value("memory_dir", path)
+
+    def open_memory_folder(self):
+        folder = Path(self._c.memory_folder())
+        folder.mkdir(parents=True, exist_ok=True)
+        self._open_folder(str(folder))
+
     def clear_log(self):
         self._c.clear_log()
 
