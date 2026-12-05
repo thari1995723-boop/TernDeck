@@ -16,9 +16,9 @@ the PrismML build of `llama-server` (llama.cpp). Nothing leaves your PC: the mod
 
 ## What it does
 
-- **Chat inside the app.** The same chat page you get at `http://127.0.0.1:8080`.
+- **Chat inside the app.** "Chat" is the same page you get at `http://127.0.0.1:8080`. **TernDeck chat (beta)** is our own chat, see below.
 - **One-click Start / Stop**, with loading steps while the model starts.
-- **Context presets** for an 8 GB GPU (16K, 32K, 32K compressed, 64K).
+- **Context slider** (8K to 64K) and **chat memory compression** (off, light q8, strong q4). TernDeck decides **automatically** whether the chat memory goes on the GPU (fast) or in RAM (slower) and tells you why. Quick presets are still there under Advanced.
 - **Context used bar.** Warns you before the model's memory of the chat is full.
 - **Agents page.** Addresses and API key for OpenAI-style and Claude-style tools, a
   **Test connection** button (one question and one tool call), and a **Claude Code** setup.
@@ -38,6 +38,21 @@ the PrismML build of `llama-server` (llama.cpp). Nothing leaves your PC: the mod
 - **Image input** switch, off by default. It needs the optional vision file
   `Ternary-Bonsai-2.5-27B-mmproj-Q8_0.gguf` (0.63 GB) in the model folder. The vision part runs on the CPU.
   It cannot be used together with MTP. Tested by hand on one PC (see `docs/TESTING.md`).
+
+## TernDeck chat (beta)
+
+A second chat tab, built into the app. It talks to the local model directly and keeps your chats as plain files:
+
+- Streaming replies, **Stop**, a folding "Thinking" section, a **thinking on/off** switch (the light bulb), code blocks with a copy button, and pictures (paperclip or drag and drop; needs Image input on).
+- **Projects** on the left: pick a real folder as a project; its chats are saved in `<folder>\.terndeck\chats\`. **General** keeps older chats and chats with no project (in the memory folder). Removing a project from the list never deletes the folder. If the folder is gone, the project disappears from the list.
+- **Memory folder** you choose (default: `%APPDATA%\TernDeck\memory`). It holds General chats (`chats\*.json`), a `memory.md` notes file you can edit, and research reports.
+- **Automatic summary.** After a reply, when the context passes 90%, the model writes a short summary. It is saved to `memory.md`, and the chat goes on with the summary plus your last messages. If the context is full, TernDeck shows a clear message and a button to start a **new chat with summary**.
+- **Tools** are always available; the model should use them only when your message needs them (web search, pages, GitHub, project files, downloads). Writing a file and downloading a file **always ask you first**. Downloaded files are never run. Web text is marked as untrusted. File tools use the open project's folder (or the Agents fallback folder for General).
+- **Research mode:** you give a topic, the model plans searches, reads pages and GitHub repositories, and writes a report with sources into the memory folder. It uses at most 10 searches and 15 pages. Check important facts yourself.
+- **Keep going when full** (Model page, experimental, off by default): starts the server with `--context-shift` so a full context drops the oldest half instead of stopping. The model may forget the oldest messages.
+- **Web search services** (Agents page): keyless (experimental, uses the optional [`ddgs`](https://pypi.org/project/ddgs/) library; it can be blocked), Tavily, Serper, Brave, Exa, Jina, or your own SearXNG. Free tiers change, so check each service's site.
+
+The classic chat stays as it was. See [docs/TESTING.md](docs/TESTING.md) for what is tested.
 
 ## Screenshots
 

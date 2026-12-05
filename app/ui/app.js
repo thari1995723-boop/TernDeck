@@ -2,7 +2,7 @@
 // The page only shows what Python reports and sends button presses back (see app.py).
 const $ = (id) => document.getElementById(id);
 const LOG_LIMIT = 600;
-const CHECKS = ["mtp", "vision", "keep_awake", "claude_simple", "notify_app", "notify_desktop", "animations"];
+const CHECKS = ["mtp", "vision", "auto_summary", "keep_awake", "claude_simple", "notify_app", "notify_desktop", "animations", "context_shift"];
 let api = null;
 let last = null;            // latest snapshot
 let logAfter = 0;
@@ -12,6 +12,14 @@ let reportSeen = 0;
 let chatKey = "";           // which server start the chat frame shows
 let notesAfter = -1;        // last pop-up seen (-1: none yet)
 let firstRender = true;
+let contextSteps = [8192, 16384, 24576, 32768, 40960, 49152, 57344, 65536];
+
+function showContext(tokens) {
+  const words = Math.round(tokens * 0.75 / 1000) * 1000;
+  text("context_value", `${tokens / 1024}K (${tokens.toLocaleString("en-US")} tokens)`);
+  text("context_hint", `About ${words.toLocaleString("en-US")} words of chat and files at once. `
+    + "More context needs more memory.");
+}
 
 function text(id, value) {
   const el = $(id);
@@ -203,13 +211,30 @@ function render(data) {
   field("model_dir", s.model_dir);
   fill($("model_name"), data.models.length ? data.models.map((m) => [m.name, m.label])
     : [["", "No .gguf file found"]], s.model_name);
-  fill($("preset"), data.presets.map((p) => [p, p]), s.preset);
+  const presetOptions = data.presets.map((p) => [p, p]);
+  if (!data.presets.includes(s.preset)) presetOptions.unshift([s.preset, s.preset]);
+  fill($("preset"), presetOptions, s.preset);
+  contextSteps = data.context_steps;
+  $("context").max = contextSteps.length - 1;
+  if ($("context") !== document.activeElement) $("context").value = contextSteps.indexOf(s.context);
+  showContext(s.context);
+  fill($("cache"), data.cache_levels.map((c) => [c.key, c.label]), s.cache);
+  fill($("placement"), [["auto", "Auto (recommended)"], ["gpu", "GPU (fast, needs free GPU memory)"],
+                        ["ram", "RAM (about 4 times slower)"]], s.placement);
+  text("plan_note", data.plan.message);
+  color("plan_note", data.plan.level, "");
   field("port", s.port);
   for (const name of CHECKS) $(name).checked = s[name];
+  field("memory_dir", data.chat.memory_dir);
+  if (typeof TChat !== "undefined" && api) TChat.update(data);
   $("mtp").disabled = !data.mtp.available;
   text("mtp_note", data.mtp.note);
   $("vision").disabled = !data.vision.available;
   text("vision_note", data.vision.note);
+  const shift = data.context_shift || {};
+  $("context_shift_row").hidden = shift.supported === false;
+  if (shift.supported === false) $("context_shift").checked = false;
+  text("context_shift_note", shift.note || "");
   text("files_text", files.text);
   color("files_text", files.level, "");
 
@@ -366,7 +391,14 @@ function wire() {
   on("browse_folder", () => api.browse_folder());
   on("refresh", () => api.refresh_models());
   on("open_models", () => api.open_model_folder());
-  for (const id of ["model_name", "preset", "port"]) {
+  on("browse_memory", () => api.browse_memory_folder());
+  on("open_memory", () => api.open_memory_folder());
+  $("context").oninput = () => showContext(contextSteps[Number($("context").value)]);
+  $("context").onchange = () => run(async () => {
+    await api.set_value("context", contextSteps[Number($("context").value)]);
+    $("context").blur();
+  });
+  for (const id of ["model_name", "preset", "port", "cache", "placement"]) {
     $(id).onchange = () => run(async () => {
       await api.set_value(id, $(id).value);
       $(id).blur();
@@ -425,6 +457,7 @@ async function start() {
   started = true;
   api = window.pywebview.api;
   wire();
+  TChat.init(api);
   reportFocus();
   buildDownloads(await api.downloads());
   loop();

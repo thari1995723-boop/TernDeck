@@ -64,6 +64,9 @@ label { display: block; margin: 10px 0 4px; }
 .switch input:checked::after { left: 18px; }
 .switch input:disabled { opacity: .45; cursor: default; }
 .muted { color: var(--muted); font-size: 13px; }
+input[type=range] { width: 100%; padding: 0; accent-color: var(--accent); }
+details.adv { margin-top: 12px; }
+details.adv summary { cursor: pointer; color: var(--muted); font-size: 13px; }
 
 #chat { flex: 1; width: 100%; border: 0; background: var(--bg); }
 #chat_tools { display: flex; gap: 8px; align-items: center; padding: 6px 12px;
@@ -162,3 +165,69 @@ body.no-anim .bar.slim i.indeterminate { width: 100%; opacity: .5; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .bar.slim i.indeterminate { width: 100%; opacity: .5; }
 }
+
+/* ---- TernDeck chat (beta) ---- */
+#tc_wrap { flex: 1; min-height: 0; display: flex; }
+#tc_side { width: 240px; flex: none; display: flex; flex-direction: column; gap: 8px; padding: 10px;
+  background: var(--panel); border-right: 1px solid var(--line); min-height: 0; }
+#tc_projects { display: flex; flex-direction: column; gap: 2px; max-height: 160px; overflow: auto; }
+.tc-proj { display: flex; gap: 2px; border-radius: 6px; }
+.tc-proj.active { background: var(--field); }
+.tc-proj-open { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; background: none; border-color: transparent; font-size: 12px; padding: 4px 8px; }
+.tc-proj-del { background: none; border-color: transparent; color: var(--muted); padding: 2px 6px; font-size: 11px; }
+#tc_new_project { font-size: 12px; padding: 4px 8px; }
+#tc_list { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 4px; }
+.tc-item { display: flex; gap: 2px; border-radius: 6px; }
+.tc-item.active { background: var(--field); }
+.tc-open { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; background: none; border-color: transparent; }
+.tc-del { background: none; border-color: transparent; color: var(--muted); padding: 4px 8px; }
+.tc-mem { display: flex; flex-direction: column; gap: 4px; word-break: break-all; }
+#tc_main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+#tc_main.tc-drag { outline: 2px dashed var(--accent); outline-offset: -6px; }
+.tc-banner { background: #3a3220; color: #f1d58a; padding: 6px 12px; font-size: 13px;
+  display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+#tc_ctxfull button { font-size: 12px; padding: 3px 10px; }
+.tc-think-wrap { display: flex; gap: 4px; align-items: center; }
+#tc_think { padding: 4px 8px; }
+#tc_think_level { flex: 0 0 auto; width: auto; padding: 4px 6px; font-size: 12px; }
+#tc_msgs { flex: 1; min-height: 0; overflow: auto; padding: 14px 18px; display: flex; flex-direction: column; gap: 14px; }
+.tc-hello { margin: auto; max-width: 520px; text-align: center; color: var(--muted); }
+.tc-msg { max-width: 860px; }
+.tc-msg.user { align-self: flex-end; max-width: 80%; }
+.tc-msg.user .tc-body { background: var(--field); border-radius: 12px; padding: 8px 12px; white-space: pre-wrap; }
+.tc-msg.assistant .tc-body p { margin: 6px 0; }
+.tc-body h4 { margin: 10px 0 4px; }
+.tc-body ul, .tc-body ol { margin: 6px 0; padding-left: 22px; }
+.tc-body code { font: 12.5px Consolas, "Cascadia Mono", monospace; background: var(--field); padding: 1px 4px; border-radius: 4px; }
+.tc-body pre { position: relative; background: #101216; border: 1px solid var(--line); border-radius: 8px; padding: 10px; overflow: auto; margin: 8px 0; }
+.tc-body pre code { background: none; padding: 0; white-space: pre; }
+.tc-copycode { position: absolute; top: 6px; right: 6px; font-size: 11px; padding: 2px 8px; }
+.tc-img { max-width: 220px; max-height: 160px; border-radius: 8px; display: block; margin-bottom: 6px; }
+.tc-think { color: var(--muted); font-size: 13px; margin-bottom: 6px; }
+.tc-think div { white-space: pre-wrap; margin-top: 4px; }
+.tc-foot { display: flex; gap: 10px; align-items: center; margin-top: 2px; font-size: 12px; }
+.tc-small { font-size: 11px; padding: 1px 8px; background: none; border-color: transparent; color: var(--muted); }
+#tc_ctx { padding: 4px 18px 0; display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
+#tc_compose { padding: 8px 18px 14px; display: flex; flex-direction: column; gap: 8px; }
+#tc_compose textarea { width: 100%; resize: none; font: inherit; color: var(--text); background: var(--field);
+  border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.tc-actions { align-items: center; }
+.grow { flex: 1; }
+#tc_pending { display: flex; gap: 8px; }
+.tc-thumb { position: relative; }
+.tc-thumb img { height: 54px; border-radius: 6px; display: block; }
+.tc-thumb button { position: absolute; top: -6px; right: -6px; padding: 0 6px; font-size: 11px; border-radius: 10px; }
+.tc-dialog { position: absolute; inset: 0; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; z-index: 5; }
+.tc-dialog textarea { width: 100%; font: 13px Consolas, monospace; color: var(--text); background: var(--field); border: 1px solid var(--line); border-radius: 6px; padding: 8px; }
+.tc-dialog .card { width: min(680px, 92%); }
+#page_tchat { position: relative; }
+#tc_bar { display: flex; gap: 10px; align-items: center; padding: 6px 18px; border-bottom: 1px solid var(--line); }
+#tc_bar button { font-size: 12px; padding: 4px 10px; }
+.tc-tool { align-self: flex-start; max-width: 860px; font-size: 13px; color: var(--muted); border-left: 3px solid var(--line); padding: 2px 10px; }
+.tc-tool.bad { border-left-color: var(--bad); }
+.tc-tool.run { border-left-color: var(--accent); }
+.tc-tool pre { white-space: pre-wrap; max-height: 260px; overflow: auto; margin: 4px 0; font: 12px Consolas, monospace; }
+.tc-note { align-self: center; color: var(--muted); font-size: 12px; font-style: italic; }
+.tc-approve { align-self: flex-start; max-width: 860px; border: 1px solid var(--watch); border-radius: 8px; padding: 8px 12px; background: #2a2616; }
+.tc-approve pre { white-space: pre-wrap; max-height: 200px; overflow: auto; font: 12px Consolas, monospace; background: #101216; padding: 6px; border-radius: 6px; }
+.tc-approve .toolbar { padding: 6px 0 0; }

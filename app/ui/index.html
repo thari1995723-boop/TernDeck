@@ -33,6 +33,7 @@
 <nav id="menu">
   <div class="brand"><img src="logo.svg" alt="" class="logo"><span>TernDeck <small id="version"></small></span></div>
   <button class="tab active" data-page="chat">Chat</button>
+  <button class="tab" data-page="tchat">TernDeck chat <small>beta</small></button>
   <button class="tab" data-page="model">Model</button>
   <button class="tab" data-page="agents">Agents</button>
   <button class="tab" data-page="health">Health <span class="dot" id="health_dot"></span></button>
@@ -74,6 +75,73 @@
     <iframe id="chat" title="Chat" hidden allow="clipboard-read; clipboard-write; microphone; fullscreen"></iframe>
   </section>
 
+  <section id="page_tchat" class="page" hidden>
+    <div id="tc_wrap">
+      <aside id="tc_side">
+        <div id="tc_projects"></div>
+        <button id="tc_new_project">New project...</button>
+        <button id="tc_new" class="primary">New chat</button>
+        <div id="tc_list"></div>
+        <div class="tc-mem">
+          <button id="tc_memory">Memory notes</button>
+          <small id="tc_memdir" class="muted"></small>
+        </div>
+      </aside>
+      <div id="tc_main">
+        <div id="tc_notready" class="tc-banner">The model is not running. Press Start (top right), then wait for Ready.</div>
+        <div id="tc_ctxfull" class="tc-banner" hidden>
+          <span>Context is full. Start a new chat.</span>
+          <button id="tc_ctxfull_new" type="button">New chat with summary</button>
+        </div>
+        <div id="tc_bar">
+          <span class="muted" id="tc_project_label">General</span>
+          <span class="grow"></span>
+          <button id="tc_research" title="The model searches the web and writes a report with sources">Research...</button>
+        </div>
+        <div id="tc_msgs"></div>
+        <div id="tc_ctx"><div class="bar"><i id="tc_ctxbar"></i></div><span id="tc_ctxtext" class="muted"></span></div>
+        <div id="tc_compose">
+          <div id="tc_pending"></div>
+          <textarea id="tc_input" rows="2" placeholder="Message the model. Enter sends, Shift+Enter makes a new line. Drop a picture here."></textarea>
+          <div class="row tc-actions">
+            <button id="tc_image" title="Attach a picture (needs Image input on the Model page)" aria-label="Attach picture">&#128206;</button>
+            <input type="file" id="tc_file" accept="image/png,image/jpeg,image/webp,image/gif,.png,.jpg,.jpeg,.webp,.gif" multiple hidden>
+            <div id="tc_think_wrap" class="tc-think-wrap">
+              <button id="tc_think" type="button" title="Thinking on or off" aria-label="Thinking on or off">&#128161;</button>
+              <select id="tc_think_level" title="Thinking on or off">
+                <option value="off">Thinking off</option>
+                <option value="medium">Thinking on</option>
+              </select>
+            </div>
+            <span class="grow"></span>
+            <button id="tc_send" class="primary" disabled>Send</button>
+            <button id="tc_stop" hidden>Stop</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="tc_research_dialog" class="tc-dialog" hidden>
+      <div class="card dialog">
+        <h2>Research mode</h2>
+        <p class="muted">The model plans searches, reads pages (and GitHub repositories), and writes a report with sources.
+          It uses up to 10 searches and 15 pages. It can take 10 to 30 minutes. Check important facts yourself.
+          The report is saved in the memory folder, under reports.</p>
+        <textarea id="tc_research_topic" rows="3" placeholder="For example: new open-source AI tools for local models this month"></textarea>
+        <div class="toolbar right"><button id="tc_research_go" class="primary">Start research</button><button id="tc_research_close">Cancel</button></div>
+      </div>
+    </div>
+    <div id="tc_memory_dialog" class="tc-dialog" hidden>
+      <div class="card dialog">
+        <h2>Memory notes (memory.md)</h2>
+        <p class="muted">The newest part is given to the model at the start of a new chat. You can edit it.
+          Folder: <span id="tc_memory_dir"></span></p>
+        <textarea id="tc_memory_text" rows="14"></textarea>
+        <div class="toolbar right"><button id="tc_memory_open">Open folder</button>
+          <button id="tc_memory_save" class="primary">Save</button><button id="tc_memory_close">Close</button></div>
+      </div>
+    </div>
+  </section>
+
   <section id="page_model" class="page scroll" hidden>
     <div class="card">
       <h2>Files</h2>
@@ -87,14 +155,37 @@
     </div>
     <div class="card">
       <h2>Settings</h2>
-      <label for="preset">Context preset</label>
-      <div class="row"><select id="preset"></select></div>
+      <label for="context">Context size: <b id="context_value"></b></label>
+      <div class="row"><input type="range" id="context" min="0" max="7" step="1"></div>
+      <p id="context_hint" class="muted"></p>
+      <label for="cache">Chat memory compression</label>
+      <div class="row"><select id="cache"></select></div>
+      <p id="plan_note" class="muted"></p>
+      <details class="adv">
+        <summary>Advanced</summary>
+        <label for="placement">Where the chat memory lives</label>
+        <div class="row"><select id="placement">
+          <option value="auto">Auto (recommended)</option>
+          <option value="gpu">GPU (fast, needs free GPU memory)</option>
+          <option value="ram">RAM (about 4 times slower)</option>
+        </select></div>
+        <label for="preset">Quick presets</label>
+        <div class="row"><select id="preset"></select></div>
+      </details>
       <label for="port">Port</label>
       <div class="row"><input id="port" class="short" inputmode="numeric"></div>
       <label class="switch"><input type="checkbox" id="mtp"><span>Faster replies (MTP)</span></label>
       <p id="mtp_note" class="muted"></p>
       <label class="switch"><input type="checkbox" id="vision"><span>Image input</span></label>
       <p id="vision_note" class="muted"></p>
+      <div id="context_shift_row">
+        <label class="switch"><input type="checkbox" id="context_shift"><span>Keep going when full (experimental)</span></label>
+        <p id="context_shift_note" class="muted"></p>
+      </div>
+      <label class="switch"><input type="checkbox" id="auto_summary"><span>TernDeck chat: save a summary to memory when the context is almost full</span></label>
+      <p class="muted">After a reply, at 90% of the context, the model writes a short summary. The chat then goes on with it, so replies are never cut.</p>
+      <label for="memory_dir">Memory folder (chats and memory.md)</label>
+      <div class="row"><input id="memory_dir" readonly><button id="browse_memory">Browse</button><button id="open_memory">Open</button></div>
       <label class="switch"><input type="checkbox" id="keep_awake"><span>Keep laptop awake while the model is replying</span></label>
       <p class="muted">The screen may still turn off. Closing the lid or pressing the power button still puts the laptop to sleep.</p>
     </div>
@@ -139,6 +230,25 @@
       <p class="muted">Sends one question and one tool call to the model, in the format Claude Code uses.</p>
       <button id="test" disabled>Test connection</button>
       <pre id="test_text" class="plain"></pre>
+    </div>
+    <div class="card">
+      <h2>TernDeck chat tools (beta)</h2>
+      <p class="muted">Tools are always available in TernDeck chat when the message needs them (search, pages, GitHub, files, downloads). Research mode has its own button.
+        Web text is treated as untrusted. Writing a file and downloading a file always ask you first.</p>
+      <label for="agent_folder">Fallback project folder (used for General chats; open projects use their own folder)</label>
+      <div class="row"><input id="agent_folder" readonly placeholder="None chosen: file tools off in General"><button id="browse_agent">Browse</button></div>
+      <label class="switch"><input type="checkbox" id="allow_downloads"><span>Allow downloads into the project folder (each one asks first, nothing is ever run)</span></label>
+      <label for="search_provider">Web search service</label>
+      <div class="row"><select id="search_provider"></select></div>
+      <p id="search_note" class="muted"></p>
+      <label for="search_key">Search API key (saved only on this PC)</label>
+      <div class="row"><input id="search_key" type="password" autocomplete="off" placeholder="Paste a key"></div>
+      <label for="searxng_url">SearXNG address (only for SearXNG)</label>
+      <div class="row"><input id="searxng_url" placeholder="http://127.0.0.1:8888"></div>
+      <label for="github_token">GitHub token (optional, gives more GitHub requests per hour)</label>
+      <div class="row"><input id="github_token" type="password" autocomplete="off" placeholder="Optional"></div>
+      <div class="toolbar"><button id="search_test">Test search</button><button id="open_reports">Open reports folder</button></div>
+      <pre id="search_text" class="plain"></pre>
     </div>
   </section>
 
@@ -196,5 +306,6 @@
   </div>
 </div>
 <script src="app.js"></script>
+<script src="chat.js"></script>
 </body>
 </html>
