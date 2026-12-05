@@ -20,7 +20,18 @@ if errorlevel 1 (
   ) else goto fail
 )
 echo.
-echo Done: dist\TernDeck.exe
+echo Building TernDeckMCP.exe (console MCP server)...
+.venv\Scripts\python.exe -m PyInstaller --noconfirm --onefile --console --icon terndeck.ico --name TernDeckMCP mcp_app.py
+if errorlevel 1 (
+  if exist dist\TernDeckMCP.exe (
+    echo.
+    echo PyInstaller stopped at its last step. Finishing the MCP exe with our own script...
+    .venv\Scripts\python.exe finish_exe.py dist\TernDeckMCP.exe
+    if errorlevel 1 goto fail
+  ) else goto fail
+)
+echo.
+echo Done: dist\TernDeck.exe and dist\TernDeckMCP.exe
 pause
 exit /b 0
 :fail

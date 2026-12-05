@@ -1,4 +1,4 @@
-"""Saved chats and the memory notes of TernDeck chat.
+"""Saved chats and the memory notes of Tern Harness.
 
 Everything is plain files in the memory folder, so you can read and back them up:
     <memory folder>/memory.md            notes and summaries (you may edit it)

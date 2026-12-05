@@ -1,5 +1,14 @@
 # Changelog
 
+## 7.1 (Tern Harness, 256K, MCP, smart context)
+- Renamed **TernDeck chat** to **Tern Harness** (beta). Classic **Chat** is unchanged.
+- **Context slider** up to **256K** (262144): new steps 96K, 128K, 192K, 256K. Automatic GPU/RAM placement unchanged. Steps that need more RAM than the PC has (chat memory + model + 4 GB for Windows) are blocked with a plain message. Above 64K the cache lives in RAM on 8 GB GPUs (about 9 to 10 tokens/s at 64K in RAM vs about 36 on the GPU); q8 suggested for 64K–128K, q4 for 192K–256K.
+- **MCP server** (`TernDeckMCP.exe` / `python app.py --mcp`): stdio JSON-RPC for Claude Desktop, Cursor and Codex. Tools: `local_model_status`, `ask_local_model`, `run_task` (headless Tern Harness). Writes need a new off-by-default setting plus `allow_writes` and a project folder; downloads always denied. Answers are labelled untrusted.
+- **Smart context for other apps** (Model page, experimental, off by default): optional proxy on a second port (default 8081) that summarises old messages when the prompt nears the summary threshold. Point the other app at that port instead of 8080.
+- Safety (found in audit): through MCP the calling app can only use folders you added as projects (or the Agents folder). The file tools never touch `.git`, `.vscode`, `.cursor`, `.github`, `.env` or key files.
+- Window tests (Playwright) for Tern Harness labels, slider, MCP card and proxy switch.
+- `build.bat` builds both `TernDeck.exe` (windowed) and `TernDeckMCP.exe` (console), including the `finish_exe.py` fallback.
+
 ## 7.0 (TernDeck chat, memory, tools)
 - **Context slider** (8K to 64K, hard max 65536), **compression** (f16, q8, q4) and **automatic GPU or RAM placement** with a plain-words message. Old presets stay as quick presets; saved settings are converted.
 - **Tight but working** note: with MTP or Image input on, full GPU memory is shown as a watch (amber) when the model runs fine.

@@ -108,17 +108,40 @@ class H(BaseHTTPRequestHandler):
         if LOG:
             with open(LOG, "a", encoding="utf-8") as f:
                 f.write(json.dumps(body) + "\n")
-        if not self.path.startswith("/v1/chat/completions"):
+        path = self.path.split("?")[0]
+        if path.startswith("/tokenize"):
+            content = body.get("content") or body.get("prompt") or ""
+            if not isinstance(content, str):
+                content = json.dumps(content)
+            # Rough fake tokens: one per ~4 chars
+            tokens = list(range(max(1, len(content) // 4)))
+            return self.reply(200, {"tokens": tokens})
+        if path.startswith("/v1/completions") or path == "/completion":
+            return self.reply(200, {"content": "passthrough"})
+        if not path.startswith("/v1/chat/completions"):
             return self.reply(404, {})
         if MODE == "context_full" or "force context full" in text_of(last_user(body.get("messages", []))).lower():
             return self.reply(400, {"error": {"message": "Request failed: context is full (n_ctx exceeded)"}})
+        if MODE == "summary_fail" and "Summarise the earlier conversation" in text_of(last_user(body.get("messages", []))):
+            return self.reply(500, {"error": {"message": "summary failed"}})
         msgs = body["messages"]
+        # Summariser prompt from the smart-context proxy
+        if "Summarise the earlier conversation" in text_of(last_user(msgs)):
+            usage = {"prompt_tokens": 200, "completion_tokens": 40, "total_tokens": 240}
+            return self.reply(200, {"choices": [{"message": {"role": "assistant",
+                              "content": "Earlier they talked about cats and then dogs."}}], "usage": usage})
         p = plan(msgs, bool(body.get("tools")))
         usage = {"prompt_tokens": 120 + 40 * len(msgs), "completion_tokens": 25,
                  "total_tokens": 145 + 40 * len(msgs)}
         if not body.get("stream"):
-            return self.reply(200, {"choices": [{"message": {"role": "assistant",
-                              "content": "- Summary point one\n- Summary point two"}}], "usage": usage})
+            if p[0] == "text":
+                message = {"role": "assistant", "content": p[1]}
+            else:
+                _, name, arguments = p
+                message = {"role": "assistant", "content": "",
+                           "tool_calls": [{"id": f"call_{len(msgs)}", "type": "function",
+                                           "function": {"name": name, "arguments": arguments}}]}
+            return self.reply(200, {"choices": [{"message": message}], "usage": usage})
         self.send_response(200)
         self.cors()
         self.send_header("Content-Type", "text/event-stream")

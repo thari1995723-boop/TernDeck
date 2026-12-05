@@ -31,5 +31,5 @@ for educational purposes; it can be blocked or rate limited.
 
 Groq Code CLI (design reference only, no code copied)
 MIT License. https://github.com/build-with-groq/groq-code-cli
-The idea of an agent loop with tools and approvals in TernDeck chat was
+The idea of an agent loop with tools and approvals in Tern Harness was
 inspired by this project.

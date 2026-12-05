@@ -186,16 +186,17 @@ these runs mean nothing. They test the app's logic.
 | v7 settings: context slider, compression, automatic GPU or RAM plan, presets migration | part1.py (Linux reference) | all pass |
 | v7 chat store, memory folder, automatic summary | part2.py (Linux reference) | all pass |
 | v7 tools: search providers, GitHub, files, downloads, approvals, private-address block, Research | 99 (Linux reference) | all pass |
-| v7 window tests: settings page, TernDeck chat, tools card | 40 + 50 (Linux reference) | all pass |
-| Windows `tests/` (pytest): core/clamp/context-shift, chatstore, projects, tools safety, fake_llama tools/thinking/context-full | 22 | all pass (2026-12-05) |
+| v7 window tests: settings page, Tern Harness (then named TernDeck chat), tools card | 40 + 50 (Linux reference) | all pass |
+| Windows `tests/` (pytest): core/clamp/context-shift, chatstore, projects, tools safety, fake_llama tools/thinking/context-full | 22 | all pass (2026-12-05, v7.0) |
+| Windows `tests/` v7.1: 256K clamp/RAM block, MCP protocol/safety/stdout, smart-context proxy, Tern Harness window (Playwright) | see REPORT.md | all pass (logic/fake; 2026-12-05) |
 
 Claude Code 2.1.332 was run on Linux against a fake server: Simple mode sends 3 tools (about 3.9K characters of tool text), full mode about 12 tools (about 49K characters). This is why Simple mode is recommended at 32K.
 
 ## 6. Not tested yet
 
-**Tested on Windows (logic / fake server, 2026-12-05):** context clamp to 65536, `--context-shift` flag on/off, projects add/remove without deleting folders, missing project folder vanishes from the list, tools always offered in fake chat, search triggers a tool call, plain question does not, context-full HTTP error path, thinking kwargs logged, write/download approval required, private IP blocked, keys not in report/log, no `run_command` tool. On the owner's laptop (2026-12-05) these also passed with the real model: automatic tools, web search, write approval, pictures (paperclip), projects, Research, and thinking on and off (the first Low/Medium/High levels gave empty replies, so only on and off remain).
+**Tested on Windows (logic / fake server, 2026-12-05):** context clamp to 65536 (v7.0) and to 262144 with RAM blocking (v7.1), `--context-shift` flag on/off, projects add/remove without deleting folders, missing project folder vanishes from the list, tools always offered in fake chat, search triggers a tool call, plain question does not, context-full HTTP error path, thinking kwargs logged, write/download approval required, private IP blocked, keys not in report/log, no `run_command` tool, MCP stdio protocol + safety, smart-context proxy compact/pass-through, Playwright window labels for Tern Harness / MCP / proxy. On the owner's laptop (2026-12-05, v7.0) these also passed with the real model: automatic tools, web search, write approval, pictures (paperclip), projects, Research, and thinking on and off (the first Low/Medium/High levels gave empty replies, so only on and off remain).
 
-**Still not tested with the real model / real GPU / real keys on Windows:** tool call end-to-end in TernDeck chat with Bonsai, write approval with the real model, Research mode, downloads, GitHub tools with a real token, keyless search inside the built exe under load, drag-and-drop of huge images, thinking levels quality with the real chat template, and long chats that actually hit a full context without context-shift.
+**Still not tested with the real model / real GPU / real keys on Windows:** 96K–256K on the real GPU/RAM, MCP against real Claude Desktop / Cursor / Codex, smart-context proxy with a real third-party app, Tern Harness end-to-end with Bonsai, write approval with the real model, Research mode, downloads, GitHub tools with a real token, keyless search inside the built exe under load, drag-and-drop of huge images, and long chats that actually hit a full context without context-shift.
 
 - **Image input:** tested on one PC with one photo. Larger images, many images in one chat, grounding tasks (finding where things are) and the BF16 vision file are not tested. Image input with MTP is blocked on purpose.
 - **MTP on other PCs, with 64K context, or with other GPU programs running.** On the test laptop it worked with a long story and Claude Code at 32K, but only 0.2 to 0.3 GB of GPU memory stayed free.
