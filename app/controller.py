@@ -4,6 +4,7 @@ the health and speed readings, and one "snapshot" that the window shows.
 The window calls the public methods; it never changes anything here directly."""
 import os
 import queue
+import secrets
 import subprocess
 import threading
 import time
@@ -19,7 +20,8 @@ import winjob
 LOG_LINES = 600
 TITLES = {"good": "Everything looks good", "watch": "Watch your laptop",
           "bad": "Something is wrong", "unknown": "Some readings are missing"}
-CHECKS = ("mtp", "vision", "auto_summary", "allow_downloads", "keep_awake", "claude_simple", "notify_app", "notify_desktop", "animations")
+CHECKS = ("mtp", "vision", "auto_summary", "allow_downloads", "keep_awake", "claude_simple",
+          "notify_app", "notify_desktop", "animations", "context_shift")
 LONG_REPLY_SECONDS = 20          # a reply this long triggers "reply finished" when you are away
 DEMO_FLAG = "TERNDECK_DEMO"      # set to 1 to fill the app with sample data for screenshots
 
@@ -68,6 +70,7 @@ class Controller:
         self._announced_ready = False
         self._ctx_alert = "good"
         self._busy_since = None
+        self._shift_cache = ("", True)   # (server_exe, supports --context-shift)
         try:
             self.job, job_error = winjob.KillOnClose(), ""
         except OSError as e:
@@ -165,6 +168,12 @@ class Controller:
                 self.settings["search_provider"] = value
             elif key == "memory_dir" and isinstance(value, str):
                 self.settings["memory_dir"] = value.strip()
+            elif key == "thinking" and value in core.THINKING_LEVELS:
+                self.settings["thinking"] = value
+            elif key == "active_project" and isinstance(value, str):
+                self.refresh_projects()
+                if value == "" or value in {p["id"] for p in self.settings["projects"]}:
+                    self.settings["active_project"] = value
             elif key == "summary_at":
                 try:
                     self.settings["summary_at"] = min(98, max(50, int(value)))
@@ -224,7 +233,84 @@ class Controller:
     def memory_folder(self) -> str:
         return self.settings["memory_dir"] or str(core.default_memory_dir())
 
-    def store(self):
+    def refresh_projects(self):
+        """Drop projects whose folder is gone. Never deletes anything on disk."""
+        alive = core.live_projects(self.settings.get("projects"))
+        self.settings["projects"] = alive
+        if self.settings.get("active_project") not in {""} | {p["id"] for p in alive}:
+            self.settings["active_project"] = ""
+
+    def projects_info(self) -> dict:
+        self.refresh_projects()
+        return {"projects": list(self.settings["projects"]),
+                "active": self.settings.get("active_project") or ""}
+
+    def add_project(self, folder: str) -> dict:
+        """Add a real folder as a project. Returns projects_info."""
+        folder = str(folder or "").strip()
+        try:
+            path = Path(folder)
+            if not path.is_dir():
+                return self.projects_info()
+            folder = str(path.resolve())
+        except OSError:
+            return self.projects_info()
+        with self.lock:
+            self.refresh_projects()
+            for p in self.settings["projects"]:
+                if p["folder"].lower() == folder.lower():
+                    self.settings["active_project"] = p["id"]
+                    self.save()
+                    return self.projects_info()
+            pid = secrets.token_hex(4)
+            name = Path(folder).name
+            self.settings["projects"].append({"id": pid, "name": name, "folder": folder})
+            self.settings["active_project"] = pid
+            try:
+                core.project_store_dir(folder).mkdir(parents=True, exist_ok=True)
+            except OSError:
+                pass
+            self.save()
+            return self.projects_info()
+
+    def remove_project(self, project_id: str) -> dict:
+        """Remove a project from the list only. The folder on disk is never deleted."""
+        with self.lock:
+            self.refresh_projects()
+            self.settings["projects"] = [p for p in self.settings["projects"]
+                                         if p["id"] != str(project_id or "")]
+            if self.settings.get("active_project") == project_id:
+                self.settings["active_project"] = ""
+            self.save()
+            return self.projects_info()
+
+    def active_project_folder(self) -> str:
+        """Folder of the open TernDeck chat project, or '' for General."""
+        self.refresh_projects()
+        pid = self.settings.get("active_project") or ""
+        for p in self.settings["projects"]:
+            if p["id"] == pid:
+                return p["folder"]
+        return ""
+
+    def effective_agent_folder(self) -> str:
+        """File tools use the open project folder; General falls back to Agents folder."""
+        return self.active_project_folder() or (self.settings.get("agent_folder") or "")
+
+    def tool_settings(self) -> dict:
+        s = dict(self.settings)
+        s["agent_folder"] = self.effective_agent_folder()
+        return s
+
+    def store(self, project_id=None):
+        """Chat store for General (memory folder) or a project (.terndeck under its folder)."""
+        if project_id is None:
+            project_id = self.settings.get("active_project") or ""
+        if project_id:
+            self.refresh_projects()
+            for p in self.settings["projects"]:
+                if p["id"] == project_id:
+                    return chatstore.ChatStore(core.project_store_dir(p["folder"]))
         return chatstore.ChatStore(self.memory_folder())
 
     def chat_list(self):
@@ -234,33 +320,36 @@ class Controller:
         return self.store().load(chat_id)
 
     def chat_save(self, chat):
+        if isinstance(chat, dict):
+            chat = dict(chat)
+            chat["project"] = self.settings.get("active_project") or ""
         return self.store().save(chat)
 
     def chat_delete(self, chat_id):
         return self.store().delete(chat_id)
 
     def memory_read(self):
-        return self.store().memory_text()
+        return chatstore.ChatStore(self.memory_folder()).memory_text()
 
     def memory_prompt(self):
-        return self.store().memory_for_prompt()
+        return chatstore.ChatStore(self.memory_folder()).memory_for_prompt()
 
     def memory_write(self, text):
-        return self.store().write_memory(text)
+        return chatstore.ChatStore(self.memory_folder()).write_memory(text)
 
     def memory_add(self, title, summary):
-        return self.store().add_summary(title, summary)
+        return chatstore.ChatStore(self.memory_folder()).add_summary(title, summary)
 
     # ---------- agent tools ----------
     def tool_schemas(self, research=False):
-        return tools.schemas(self.settings, bool(research))
+        return tools.schemas(self.tool_settings(), bool(research))
 
     def tool_describe(self, name, args):
-        return tools.describe(str(name), args, self.settings)
+        return tools.describe(str(name), args, self.tool_settings())
 
     def tool_run(self, name, args, approved=False):
         # Not under self.lock: a slow web request must not freeze the window.
-        return tools.run(str(name), args, dict(self.settings), approved is True)
+        return tools.run(str(name), args, self.tool_settings(), approved is True)
 
     def test_search(self):
         text = tools.run("web_search", {"query": "llama.cpp github"}, dict(self.settings))
@@ -280,11 +369,29 @@ class Controller:
 
     def tools_info(self) -> dict:
         s = self.settings
-        return {"folder": s["agent_folder"], "provider": s["search_provider"],
+        return {"folder": s["agent_folder"], "effective_folder": self.effective_agent_folder(),
+                "provider": s["search_provider"],
                 "key_set": bool(s["search_key"]), "searxng_url": s["searxng_url"],
                 "github_token_set": bool(s["github_token"]), "allow_downloads": s["allow_downloads"],
                 "providers": [{"key": k, "label": v[0], "needs_key": v[1], "url": v[2]}
                               for k, v in tools.PROVIDERS.items()]}
+
+    def context_shift_info(self) -> dict:
+        exe = self.settings.get("server_exe") or ""
+        if exe != self._shift_cache[0]:
+            supported = True
+            if exe and Path(exe).is_file():
+                help_text = core.server_help(exe)
+                if core.lacks_context_shift(help_text):
+                    supported = False
+            self._shift_cache = (exe, supported)
+        supported = self._shift_cache[1]
+        return {"supported": supported,
+                "note": ("When the context is full, the server drops the oldest half and keeps going. "
+                         "The model may forget the oldest messages. Helps other apps that call the API "
+                         "directly. Experimental.")
+                if supported else
+                "This llama-server does not support --context-shift, so the switch is hidden."}
 
     def check_vision(self):
         """Switch Image input off if its file is gone."""
@@ -359,8 +466,9 @@ class Controller:
             if self.settings["vision"] else ""
         plan = self.memory_plan()
         profile = (plan["context"], plan["cache"], plan["kv_on_gpu"])
+        shift = bool(self.settings.get("context_shift"))
         return (self.settings["server_exe"], path, profile,
-                self.settings["port"], use_mtp, mmproj)
+                self.settings["port"], use_mtp, mmproj, shift)
 
     def active_config(self):
         """The settings the server runs with, or the chosen ones when it is stopped."""
@@ -386,17 +494,22 @@ class Controller:
                 self.fail(text)
                 return
             config = self.config()
-            exe, model_path, preset, port, use_mtp, mmproj = config
+            exe, model_path, preset, port, use_mtp, mmproj, context_shift = config
             if core.port_in_use(port):
                 self.fail(f"Port {port} is already in use. Close the other server "
                           "or change the port.")
                 return
-            if use_mtp and core.lacks_mtp(core.server_help(exe)):
+            help_text = core.server_help(exe)
+            if use_mtp and core.lacks_mtp(help_text):
                 self.fail("This llama-server is too old for MTP. Switch Faster replies "
                           "(MTP) off, then press Start.")
                 return
+            if context_shift and core.lacks_context_shift(help_text):
+                self.settings["context_shift"] = False
+                self.save()
+                self.add_log("Note: this llama-server does not support --context-shift, so it is now off.")
+                context_shift = False
             if mmproj:
-                help_text = core.server_help(exe)
                 if core.lacks_vision(help_text):
                     self.fail("This llama-server cannot read images. Switch Image input off, "
                               "then press Start.")
@@ -405,7 +518,8 @@ class Controller:
             else:
                 cpu = True
             command = core.build_command(exe, model_path, preset, port, mtp=use_mtp,
-                                         mmproj=mmproj, mmproj_cpu=cpu)
+                                         mmproj=mmproj, mmproj_cpu=cpu,
+                                         context_shift=context_shift)
             try:
                 process = subprocess.Popen(
                     command, cwd=str(Path(exe).parent),
@@ -838,18 +952,23 @@ class Controller:
             port = self.active_config()[3]
             return {
                 "settings": {**{k: s[k] for k in ("server_exe", "model_dir", "model_name",
-                                                  "port", "context", "cache", "placement", *CHECKS)},
+                                                  "port", "context", "cache", "placement",
+                                                  "thinking", *CHECKS)},
                              "preset": core.profile_label(self.config()[2])},
                 "presets": list(core.PRESET_PROFILES),
                 "context_steps": list(core.CONTEXT_STEPS),
                 "cache_levels": [{"key": k, "label": v[0]} for k, v in core.CACHE_LEVELS.items()],
+                "thinking_levels": list(core.THINKING_LEVELS),
                 "plan": self.memory_plan(),
                 "tools": self.tools_info(),
+                "projects": self.projects_info(),
+                "context_shift": self.context_shift_info(),
                 "chat": {"memory_dir": self.memory_folder(), "auto_summary": s["auto_summary"],
                          "summary_at": s["summary_at"], "port": port,
                          "ready": bool(running and self.ready and not self.stopping),
                          "starts": self.starts, "context": self.context_size(),
-                         "vision": bool(running and self.running_vision)},
+                         "vision": bool(running and self.running_vision),
+                         "thinking": s.get("thinking") or core.DEFAULT_THINKING},
                 "models": [{"name": n, "label": f"{n}  ({size / 1e9:.2f} GB)"}
                            for n, size in self.models],
                 "mtp": self.mtp_info(),

@@ -43,11 +43,13 @@ the PrismML build of `llama-server` (llama.cpp). Nothing leaves your PC: the mod
 
 A second chat tab, built into the app. It talks to the local model directly and keeps your chats as plain files:
 
-- Streaming replies, **Stop**, a folding "Thinking" section, code blocks with a copy button, and pictures (with Image input on).
-- **Memory folder** you choose (default: `%APPDATA%\TernDeck\memory`). It holds your chats (`chats\*.json`), a `memory.md` notes file you can edit, and research reports.
-- **Automatic summary.** After a reply, when the context passes 90%, the model writes a short summary. It is saved to `memory.md`, and the chat goes on with the summary plus your last messages. A reply is never cut in the middle. You can turn this off on the Model page.
-- **Use tools** switch (off by default): web search, GitHub (search, repository, README, licence), a project folder for reading and writing files, and optional downloads. Writing a file and downloading a file **always ask you first**. Downloaded files are never run. Web text is marked as untrusted.
+- Streaming replies, **Stop**, a folding "Thinking" section, a **thinking on/off** switch (the light bulb), code blocks with a copy button, and pictures (paperclip or drag and drop; needs Image input on).
+- **Projects** on the left: pick a real folder as a project; its chats are saved in `<folder>\.terndeck\chats\`. **General** keeps older chats and chats with no project (in the memory folder). Removing a project from the list never deletes the folder. If the folder is gone, the project disappears from the list.
+- **Memory folder** you choose (default: `%APPDATA%\TernDeck\memory`). It holds General chats (`chats\*.json`), a `memory.md` notes file you can edit, and research reports.
+- **Automatic summary.** After a reply, when the context passes 90%, the model writes a short summary. It is saved to `memory.md`, and the chat goes on with the summary plus your last messages. If the context is full, TernDeck shows a clear message and a button to start a **new chat with summary**.
+- **Tools** are always available; the model should use them only when your message needs them (web search, pages, GitHub, project files, downloads). Writing a file and downloading a file **always ask you first**. Downloaded files are never run. Web text is marked as untrusted. File tools use the open project's folder (or the Agents fallback folder for General).
 - **Research mode:** you give a topic, the model plans searches, reads pages and GitHub repositories, and writes a report with sources into the memory folder. It uses at most 10 searches and 15 pages. Check important facts yourself.
+- **Keep going when full** (Model page, experimental, off by default): starts the server with `--context-shift` so a full context drops the oldest half instead of stopping. The model may forget the oldest messages.
 - **Web search services** (Agents page): keyless (experimental, uses the optional [`ddgs`](https://pypi.org/project/ddgs/) library; it can be blocked), Tavily, Serper, Brave, Exa, Jina, or your own SearXNG. Free tiers change, so check each service's site.
 
 The classic chat stays as it was. See [docs/TESTING.md](docs/TESTING.md) for what is tested.

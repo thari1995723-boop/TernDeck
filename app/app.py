@@ -174,6 +174,22 @@ class Api:
         if path:
             self._c.set_value("agent_folder", path)
 
+    def projects(self):
+        return self._c.projects_info()
+
+    def add_project(self):
+        path = self._pick("FOLDER", self._c.memory_folder(), ())
+        if path:
+            return self._c.add_project(path)
+        return self._c.projects_info()
+
+    def remove_project(self, project_id):
+        return self._c.remove_project(project_id)
+
+    def set_active_project(self, project_id):
+        self._c.set_value("active_project", project_id or "")
+        return self._c.projects_info()
+
     def open_reports_folder(self):
         folder = Path(self._c.memory_folder()) / "reports"
         folder.mkdir(parents=True, exist_ok=True)

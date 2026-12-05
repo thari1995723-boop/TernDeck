@@ -78,6 +78,8 @@
   <section id="page_tchat" class="page" hidden>
     <div id="tc_wrap">
       <aside id="tc_side">
+        <div id="tc_projects"></div>
+        <button id="tc_new_project">New project...</button>
         <button id="tc_new" class="primary">New chat</button>
         <div id="tc_list"></div>
         <div class="tc-mem">
@@ -87,8 +89,12 @@
       </aside>
       <div id="tc_main">
         <div id="tc_notready" class="tc-banner">The model is not running. Press Start (top right), then wait for Ready.</div>
+        <div id="tc_ctxfull" class="tc-banner" hidden>
+          <span>Context is full. Start a new chat.</span>
+          <button id="tc_ctxfull_new" type="button">New chat with summary</button>
+        </div>
         <div id="tc_bar">
-          <label class="switch"><input type="checkbox" id="tc_tools"><span>Use tools (web search, GitHub, files)</span></label>
+          <span class="muted" id="tc_project_label">General</span>
           <span class="grow"></span>
           <button id="tc_research" title="The model searches the web and writes a report with sources">Research...</button>
         </div>
@@ -96,10 +102,17 @@
         <div id="tc_ctx"><div class="bar"><i id="tc_ctxbar"></i></div><span id="tc_ctxtext" class="muted"></span></div>
         <div id="tc_compose">
           <div id="tc_pending"></div>
-          <textarea id="tc_input" rows="2" placeholder="Message the model. Enter sends, Shift+Enter makes a new line."></textarea>
+          <textarea id="tc_input" rows="2" placeholder="Message the model. Enter sends, Shift+Enter makes a new line. Drop a picture here."></textarea>
           <div class="row tc-actions">
-            <button id="tc_image" title="Needs the Image input switch (Model page)">Add picture</button>
-            <input type="file" id="tc_file" accept="image/*" multiple hidden>
+            <button id="tc_image" title="Attach a picture (needs Image input on the Model page)" aria-label="Attach picture">&#128206;</button>
+            <input type="file" id="tc_file" accept="image/png,image/jpeg,image/webp,image/gif,.png,.jpg,.jpeg,.webp,.gif" multiple hidden>
+            <div id="tc_think_wrap" class="tc-think-wrap">
+              <button id="tc_think" type="button" title="Thinking on or off" aria-label="Thinking on or off">&#128161;</button>
+              <select id="tc_think_level" title="Thinking on or off">
+                <option value="off">Thinking off</option>
+                <option value="medium">Thinking on</option>
+              </select>
+            </div>
             <span class="grow"></span>
             <button id="tc_send" class="primary" disabled>Send</button>
             <button id="tc_stop" hidden>Stop</button>
@@ -165,6 +178,10 @@
       <p id="mtp_note" class="muted"></p>
       <label class="switch"><input type="checkbox" id="vision"><span>Image input</span></label>
       <p id="vision_note" class="muted"></p>
+      <div id="context_shift_row">
+        <label class="switch"><input type="checkbox" id="context_shift"><span>Keep going when full (experimental)</span></label>
+        <p id="context_shift_note" class="muted"></p>
+      </div>
       <label class="switch"><input type="checkbox" id="auto_summary"><span>TernDeck chat: save a summary to memory when the context is almost full</span></label>
       <p class="muted">After a reply, at 90% of the context, the model writes a short summary. The chat then goes on with it, so replies are never cut.</p>
       <label for="memory_dir">Memory folder (chats and memory.md)</label>
@@ -216,10 +233,10 @@
     </div>
     <div class="card">
       <h2>TernDeck chat tools (beta)</h2>
-      <p class="muted">Used by the "Use tools" switch and Research mode in TernDeck chat. Web text is treated as untrusted.
-        Writing a file and downloading a file always ask you first.</p>
-      <label for="agent_folder">Project folder (the only folder the file tools can use)</label>
-      <div class="row"><input id="agent_folder" readonly placeholder="None chosen: file tools are off"><button id="browse_agent">Browse</button></div>
+      <p class="muted">Tools are always available in TernDeck chat when the message needs them (search, pages, GitHub, files, downloads). Research mode has its own button.
+        Web text is treated as untrusted. Writing a file and downloading a file always ask you first.</p>
+      <label for="agent_folder">Fallback project folder (used for General chats; open projects use their own folder)</label>
+      <div class="row"><input id="agent_folder" readonly placeholder="None chosen: file tools off in General"><button id="browse_agent">Browse</button></div>
       <label class="switch"><input type="checkbox" id="allow_downloads"><span>Allow downloads into the project folder (each one asks first, nothing is ever run)</span></label>
       <label for="search_provider">Web search service</label>
       <div class="row"><select id="search_provider"></select></div>

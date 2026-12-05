@@ -2,7 +2,7 @@
 // The page only shows what Python reports and sends button presses back (see app.py).
 const $ = (id) => document.getElementById(id);
 const LOG_LIMIT = 600;
-const CHECKS = ["mtp", "vision", "auto_summary", "keep_awake", "claude_simple", "notify_app", "notify_desktop", "animations"];
+const CHECKS = ["mtp", "vision", "auto_summary", "keep_awake", "claude_simple", "notify_app", "notify_desktop", "animations", "context_shift"];
 let api = null;
 let last = null;            // latest snapshot
 let logAfter = 0;
@@ -231,6 +231,10 @@ function render(data) {
   text("mtp_note", data.mtp.note);
   $("vision").disabled = !data.vision.available;
   text("vision_note", data.vision.note);
+  const shift = data.context_shift || {};
+  $("context_shift_row").hidden = shift.supported === false;
+  if (shift.supported === false) $("context_shift").checked = false;
+  text("context_shift_note", shift.note || "");
   text("files_text", files.text);
   color("files_text", files.level, "");
 

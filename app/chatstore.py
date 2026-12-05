@@ -82,6 +82,7 @@ class ChatStore:
                  "summary": str(chat.get("summary") or "")[:20000],
                  "summary_upto": int(chat.get("summary_upto") or 0),
                  "mode": "research" if chat.get("mode") == "research" else "",
+                 "project": str(chat.get("project") or "")[:48],
                  "messages": chat["messages"]}
         try:
             text = json.dumps(clean, ensure_ascii=False)

@@ -48,7 +48,10 @@ MTP_FLAGS = ["--spec-type", "draft-mtp", "--spec-draft-n-max", "3",
              "--spec-draft-p-min", "0.1"]
 # ---- context slider, cache compression and automatic memory placement ----
 CONTEXT_STEPS = (8192, 16384, 24576, 32768, 40960, 49152, 57344, 65536)
+MAX_CONTEXT = 65536
 DEFAULT_CONTEXT = 32768
+THINKING_LEVELS = ("off", "low", "medium", "high")
+DEFAULT_THINKING = "medium"
 # cache type: (menu text, bits per value). f16 = no compression.
 CACHE_LEVELS = {
     "f16": ("Off (f16): best quality, most memory", 16.0),
@@ -79,11 +82,13 @@ def default_memory_dir() -> Path:
 
 
 def nearest_context(value) -> int:
-    """The slider step closest to a number (default if it is not a number)."""
+    """The slider step closest to a number (default if it is not a number).
+    Never above MAX_CONTEXT (64K)."""
     try:
         number = int(value)
     except (TypeError, ValueError):
         return DEFAULT_CONTEXT
+    number = min(MAX_CONTEXT, max(0, number))
     return min(CONTEXT_STEPS, key=lambda step: abs(step - number))
 
 
@@ -220,7 +225,9 @@ def load_settings() -> dict:
             "agent_folder": "", "search_provider": "keyless", "search_key": "", "searxng_url": "",
             "github_token": "", "allow_downloads": False,
             "summary_at": 90, "keep_awake": True, "claude_simple": True,
-            "notify_app": True, "notify_desktop": False, "animations": True}
+            "notify_app": True, "notify_desktop": False, "animations": True,
+            "context_shift": False, "thinking": DEFAULT_THINKING,
+            "projects": [], "active_project": ""}
     saved_keys = set()
     try:
         saved = json.loads(settings_path().read_text(encoding="utf-8"))
@@ -245,9 +252,47 @@ def load_settings() -> dict:
         data["cache"] = DEFAULT_CACHE
     if data["placement"] not in PLACEMENTS:
         data["placement"] = "auto"
+    if data.get("thinking") not in THINKING_LEVELS:
+        data["thinking"] = DEFAULT_THINKING
+    data["projects"] = live_projects(data.get("projects"))
+    if data.get("active_project") not in {""} | {p["id"] for p in data["projects"]}:
+        data["active_project"] = ""
     if not data["api_key"]:
         data["api_key"] = "local-" + secrets.token_urlsafe(18)
     return data
+
+
+def live_projects(projects) -> list:
+    """Projects whose folder still exists. Missing folders are dropped from the list only."""
+    out = []
+    seen = set()
+    for item in projects or []:
+        if not isinstance(item, dict):
+            continue
+        folder = str(item.get("folder") or "").strip()
+        if not folder:
+            continue
+        try:
+            path = Path(folder)
+            if not path.is_dir():
+                continue
+            folder = str(path.resolve())
+        except OSError:
+            continue
+        pid = str(item.get("id") or "").strip()
+        if not pid or not re.match(r"^[a-z0-9][a-z0-9-]{0,47}$", pid):
+            pid = secrets.token_hex(4)
+        if folder in seen:
+            continue
+        seen.add(folder)
+        name = " ".join(str(item.get("name") or path.name).split())[:80] or path.name
+        out.append({"id": pid, "name": name, "folder": folder})
+    return out
+
+
+def project_store_dir(folder: str) -> Path:
+    """Where a project's chats are saved: <folder>/.terndeck/."""
+    return Path(folder) / ".terndeck"
 
 
 def save_settings(data: dict) -> None:
@@ -434,8 +479,14 @@ def lacks_vision(help_text) -> bool:
     return help_text is not None and "--mmproj" not in help_text
 
 
+def lacks_context_shift(help_text) -> bool:
+    """True only if the help page was read and it does not list --context-shift."""
+    return help_text is not None and "--context-shift" not in help_text
+
+
 def build_command(server_exe: str, model_path: str, profile, port: int,
-                  mtp: bool = False, mmproj: str = "", mmproj_cpu: bool = True) -> list:
+                  mtp: bool = False, mmproj: str = "", mmproj_cpu: bool = True,
+                  context_shift: bool = False) -> list:
     """profile: a preset name, or a tuple (context, cache type or None, chat memory on GPU?)."""
     if isinstance(profile, str):
         context, kv_on_gpu = PRESETS[profile]
@@ -444,6 +495,7 @@ def build_command(server_exe: str, model_path: str, profile, port: int,
         context, cache_type, kv_on_gpu = profile
         if cache_type == "f16":
             cache_type = None
+    context = min(MAX_CONTEXT, int(context))
     cmd = [server_exe, "-m", model_path, "-ngl", "99", "-c", str(context),
            "-np", "1", "--host", HOST, "--port", str(port),
            "--alias", MODEL_ALIAS, "--min-p", "0"]
@@ -457,6 +509,8 @@ def build_command(server_exe: str, model_path: str, profile, port: int,
         cmd += ["--mmproj", mmproj]
         if mmproj_cpu:
             cmd.append("--no-mmproj-offload")
+    if context_shift:
+        cmd.append("--context-shift")
     return cmd
 
 

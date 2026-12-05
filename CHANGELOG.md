@@ -1,12 +1,14 @@
 # Changelog
 
 ## 7.0 (TernDeck chat, memory, tools)
-- **Context slider** (8K to 64K), **compression** (f16, q8, q4) and **automatic GPU or RAM placement** with a plain-words message. Old presets stay as quick presets; saved settings are converted.
+- **Context slider** (8K to 64K, hard max 65536), **compression** (f16, q8, q4) and **automatic GPU or RAM placement** with a plain-words message. Old presets stay as quick presets; saved settings are converted.
 - **Tight but working** note: with MTP or Image input on, full GPU memory is shown as a watch (amber) when the model runs fine.
-- **TernDeck chat (beta)**: own chat tab with streaming, Stop, chat list, saved chats, pictures, **memory folder** and **automatic summary** at 90% of the context.
-- **Agent tools** (off by default): web search (keyless experimental, Tavily, Serper, Brave, Exa, Jina, SearXNG), page reading, GitHub search and repository tools, project-folder file tools and optional downloads. Writes and downloads ask first. Private network addresses are blocked. Web results are marked untrusted.
+- **TernDeck chat (beta)**: own chat tab with streaming, Stop, chat list, saved chats, pictures (paperclip + drag and drop), **thinking on/off**, **projects**, **memory folder** and **automatic summary** at 90% of the context. Context-full shows a clear message and "new chat with summary".
+- **Agent tools** always available in TernDeck chat (used when the message needs them): web search (keyless experimental, Tavily, Serper, Brave, Exa, Jina, SearXNG), page reading, GitHub search and repository tools, project-folder file tools and optional downloads. Writes and downloads ask first. Private network addresses are blocked. Web results are marked untrusted.
+- **Projects**: chats saved under `<folder>\.terndeck\chats\`; General keeps old chats; removing a project never deletes the folder.
+- **Keep going when full** (experimental): optional `--context-shift` on the Model page.
 - **Research mode**: searches, reads, and saves a Markdown report with sources.
-- New files: `chatstore.py`, `tools.py`, `ui/chat.js`. `build.bat` adds the optional `ddgs` library when it can be installed.
+- New files: `chatstore.py`, `tools.py`, `ui/chat.js`, Windows `tests/`. `build.bat` adds the optional `ddgs` library when it can be installed.
 
 ## 6.1 (Image input)
 - New **Image input** switch (Model page, off by default). The model can look at pictures in the chat.
