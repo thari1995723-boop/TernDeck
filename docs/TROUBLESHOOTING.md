@@ -67,3 +67,6 @@ The folder no longer exists on disk. TernDeck only removes it from the list; it 
 
 ## Reset everything
 Close the app and delete the folder `%APPDATA%\TernDeck`. This removes settings, the API key and saved chats. Your model files are not touched.
+
+## Build says "failed" at "set_exe_build_timestamp" (but there is an exe)
+PyInstaller could not rewrite the finished exe (a virus scanner or locked file; seen on Windows 11 build 26300). `build.bat` now notices this and runs `finish_exe.py`, which sets the build time and the checksum on a fresh copy. If it still fails, add the `app` folder to Windows Security exclusions and run `build.bat` again.

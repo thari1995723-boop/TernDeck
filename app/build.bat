@@ -11,7 +11,14 @@ set EXTRA=
 .venv\Scripts\python.exe -m pip install ddgs
 if errorlevel 1 (echo Keyless search library not installed. The app still works, search needs an API key.) else set EXTRA=--collect-all ddgs
 .venv\Scripts\python.exe -m PyInstaller --noconfirm --clean --onefile --windowed --icon terndeck.ico --add-data "ui;ui" %EXTRA% --name TernDeck app.py
-if errorlevel 1 goto fail
+if errorlevel 1 (
+  if exist dist\TernDeck.exe (
+    echo.
+    echo PyInstaller stopped at its last step. Finishing the exe with our own script...
+    .venv\Scripts\python.exe finish_exe.py dist\TernDeck.exe
+    if errorlevel 1 goto fail
+  ) else goto fail
+)
 echo.
 echo Done: dist\TernDeck.exe
 pause
