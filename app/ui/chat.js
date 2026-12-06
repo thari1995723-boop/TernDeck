@@ -1,6 +1,6 @@
 "use strict";
-// TernDeck chat (beta): talks to the local server directly, saves chats and memory notes
-// through the app (plain files in the memory folder). See README, "TernDeck chat".
+// Tern Harness (beta): talks to the local server directly, saves chats and memory notes
+// through the app (plain files in the memory folder). See README, "Tern Harness".
 const TChat = (() => {
   const KEEP = 4;                 // messages kept word for word before a summary point
   const IMAGE_SIDE = 1024;        // pictures are made smaller than this (fewer image tokens)
@@ -121,7 +121,7 @@ const TChat = (() => {
     box.replaceChildren();
     if (!chat.messages.length) {
       const hello = el("div", undefined, "tc-hello");
-      hello.append(el("h2", "TernDeck chat (beta)"),
+      hello.append(el("h2", "Tern Harness (beta)"),
         el("p", "Ask something. Your chats are saved in the memory folder. When the context is almost full, "
           + "a summary is saved to memory.md and the chat goes on with it."));
       box.append(hello);
@@ -137,7 +137,7 @@ const TChat = (() => {
     if (force || box.scrollHeight - box.scrollTop - box.clientHeight < 140) box.scrollTop = box.scrollHeight;
   }
   async function run(action) {
-    try { await action(); } catch (e) { notify("bad", "TernDeck chat", String(e && e.message || e)); }
+    try { await action(); } catch (e) { notify("bad", "Tern Harness", String(e && e.message || e)); }
   }
   async function copyText(value, button) {
     try { await navigator.clipboard.writeText(value); }
@@ -285,7 +285,7 @@ const TChat = (() => {
   async function openChat(id) {
     if (busy || summarizing) return;
     const data = await api.chat_load(id);
-    if (!data) { notify("bad", "TernDeck chat", "This chat could not be opened."); return; }
+    if (!data) { notify("bad", "Tern Harness", "This chat could not be opened."); return; }
     chat = Object.assign(blank(), data);
     used = 0;
     memory = "";
@@ -299,7 +299,7 @@ const TChat = (() => {
       chat.title = ((first && first.content) || "New chat").replace(/\s+/g, " ").slice(0, 60);
     }
     const id = await api.chat_save(chat);
-    if (!id) { notify("bad", "TernDeck chat", "The chat could not be saved. Check the memory folder."); return; }
+    if (!id) { notify("bad", "Tern Harness", "The chat could not be saved. Check the memory folder."); return; }
     chat.id = id;
     refreshList();
   }
@@ -622,15 +622,15 @@ const TChat = (() => {
       return;
     }
     for (const file of files) {
-      if (pending.length >= 4) { notify("watch", "TernDeck chat", "4 pictures at most for one message."); break; }
+      if (pending.length >= 4) { notify("watch", "Tern Harness", "4 pictures at most for one message."); break; }
       const name = (file.name || "").toLowerCase();
       const type = (file.type || "").toLowerCase();
       if (!IMAGE_TYPES.test(type) && !/\.(png|jpe?g|webp|gif)$/.test(name)) {
-        notify("watch", "TernDeck chat", "Use png, jpg, jpeg, webp or gif.");
+        notify("watch", "Tern Harness", "Use png, jpg, jpeg, webp or gif.");
         continue;
       }
       if (file.size > MAX_IMAGE_BYTES) {
-        notify("watch", "TernDeck chat", "Each picture must be under 8 MB.");
+        notify("watch", "Tern Harness", "Each picture must be under 8 MB.");
         continue;
       }
       pending.push(await shrink(file));

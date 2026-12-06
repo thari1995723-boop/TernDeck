@@ -56,8 +56,21 @@ The compact window must equal the real context (32768 for the 32K presets) and t
 - "ddgs is not installed": the exe was built without it. Run `build.bat` again with internet on, or use a search service with a key.
 - Private or local addresses (for example `192.168...`) are blocked on purpose.
 
-## TernDeck chat does not use tools
+## Tern Harness does not use tools
 Tools are always available. Ask clearly to search, read a page, or work with files, and check the model is Ready. File tools need an open **project** (or the fallback folder on the Agents page). Small models sometimes ignore tools; try again with a clearer request.
+
+## MCP is not connecting (Claude / Cursor / Codex)
+- Use **TernDeckMCP.exe** (console), not the main windowed TernDeck.exe. The MCP card on the Agents page shows the path and ready-to-copy config snippets.
+- The main TernDeck window must be open and the model must say **Ready**. MCP talks to the already running server; it does not start it.
+- For development: `python app.py --mcp` or `python mcp_app.py` from the `app` folder.
+- After editing Claude Desktop / Cursor / Codex config, fully quit and reopen that app.
+- If the client shows no tools, check TernDeckMCP's console window for errors (logs go to stderr only).
+
+## Smart context proxy port is busy
+On the Model page, change **Smart context port** (default 8081), or turn the switch off. The proxy only runs while the model is Ready and the experimental switch is on. Point the other app at that port instead of 8080.
+
+## Context slider says a step is blocked / RAM warning
+Big contexts (96K to 256K) need a lot of RAM: chat memory + model + about 4 GB for Windows. If a step does not fit, TernDeck blocks it on the slider and shows a plain message under the compression menu. Use more compression (q8 or q4) or a smaller context. Above 64K the cache lives in RAM on 8 GB GPUs, so replies are slower (about 9 to 10 tokens/s at 64K in RAM vs about 36 on the GPU).
 
 ## "Context is full. Start a new chat."
 Press **New chat with summary**, or turn on **Keep going when full** on the Model page (experimental; the model may forget the oldest messages). The 90% automatic summary still runs when that switch is on.

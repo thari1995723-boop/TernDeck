@@ -2,10 +2,12 @@
 the health and speed readings, and one "snapshot" that the window shows.
 
 The window calls the public methods; it never changes anything here directly."""
+import json
 import os
 import queue
 import secrets
 import subprocess
+import sys
 import threading
 import time
 import traceback
@@ -14,6 +16,7 @@ from pathlib import Path
 
 import chatstore
 import core
+import proxy
 import tools
 import winjob
 
@@ -21,7 +24,8 @@ LOG_LINES = 600
 TITLES = {"good": "Everything looks good", "watch": "Watch your laptop",
           "bad": "Something is wrong", "unknown": "Some readings are missing"}
 CHECKS = ("mtp", "vision", "auto_summary", "allow_downloads", "keep_awake", "claude_simple",
-          "notify_app", "notify_desktop", "animations", "context_shift")
+          "notify_app", "notify_desktop", "animations", "context_shift",
+          "mcp_allow_writes", "proxy_enabled")
 LONG_REPLY_SECONDS = 20          # a reply this long triggers "reply finished" when you are away
 DEMO_FLAG = "TERNDECK_DEMO"      # set to 1 to fill the app with sample data for screenshots
 
@@ -180,9 +184,10 @@ class Controller:
                 except (TypeError, ValueError):
                     return
             elif key == "context":
-                self.settings["context"] = core.nearest_context(value)
+                self.settings["context"] = self._clamp_context(value)
             elif key == "cache" and value in core.CACHE_LEVELS:
                 self.settings["cache"] = value
+                self.settings["context"] = self._clamp_context(self.settings["context"])
             elif key == "placement" and value in core.PLACEMENTS:
                 self.settings["placement"] = value
             elif key == "model_name" and value in [name for name, _size in self.models]:
@@ -194,13 +199,47 @@ class Controller:
                 if not (text.isdigit() and 1024 <= int(text) <= 65535):
                     return
                 self.settings[key] = int(text)
+            elif key == "proxy_port":
+                text = str(value).strip()
+                if not (text.isdigit() and 1024 <= int(text) <= 65535):
+                    return
+                port = int(text)
+                if port == self.settings["port"]:
+                    return
+                self.settings["proxy_port"] = port
             else:
                 return
             if key == "model_dir":
                 self.refresh_models()
             self.check_mtp()
             self.check_vision()
+            if key in ("proxy_enabled", "proxy_port", "port", "context", "summary_at", "api_key"):
+                self._sync_proxy()
             self.save()
+
+    def ram_mib(self):
+        """Total system RAM in MiB from the live reading or PC check, or None."""
+        ram = self.stats[1] if self.stats else None
+        if ram and ram.get("total"):
+            return float(ram["total"]) * 1024  # stats use GB
+        if self.pc and self.pc[0] and self.pc[0].get("ram_gb"):
+            try:
+                return float(self.pc[0]["ram_gb"]) * 1024
+            except (TypeError, ValueError):
+                pass
+        return None
+
+    def _model_bytes(self) -> int:
+        path, _mtp = self.model_to_run()
+        try:
+            return Path(path).stat().st_size if path else 0
+        except OSError:
+            return 0
+
+    def _clamp_context(self, value) -> int:
+        return core.clamp_context_to_ram(
+            value, self.settings.get("cache") or core.DEFAULT_CACHE,
+            self._model_bytes() or int(5.99e9), self.ram_mib())
 
     def refresh_models(self):
         with self.lock:
@@ -229,7 +268,7 @@ class Controller:
             self.add_log("Note: the -mtp model file was not found, so MTP is now off.")
             self.save()
 
-    # ---------- TernDeck chat: saved chats and memory notes ----------
+    # ---------- Tern Harness: saved chats and memory notes ----------
     def memory_folder(self) -> str:
         return self.settings["memory_dir"] or str(core.default_memory_dir())
 
@@ -285,7 +324,7 @@ class Controller:
             return self.projects_info()
 
     def active_project_folder(self) -> str:
-        """Folder of the open TernDeck chat project, or '' for General."""
+        """Folder of the open Tern Harness project, or '' for General."""
         self.refresh_projects()
         pid = self.settings.get("active_project") or ""
         for p in self.settings["projects"]:
@@ -458,7 +497,59 @@ class Controller:
         except OSError:
             size = 0
         return core.resolve_profile(s["context"], s["cache"], s["placement"], self.vram_mib(),
-                                    size or 5.99e9, use_mtp)
+                                    size or 5.99e9, use_mtp, self.ram_mib())
+
+    def mcp_exe_path(self) -> str:
+        """Path of TernDeckMCP.exe next to the main exe, or mcp_app.py for development."""
+        if getattr(sys, "frozen", False):
+            return str(Path(sys.executable).with_name("TernDeckMCP.exe"))
+        return str(Path(__file__).resolve().parent / "mcp_app.py")
+
+    def mcp_info(self) -> dict:
+        """Ready-to-copy MCP client snippets. Sources recorded in REPORT.md."""
+        exe = self.mcp_exe_path()
+        if exe.lower().endswith(".exe"):
+            command, args = exe, []
+        else:
+            command, args = sys.executable, [exe]
+        entry = {"command": command, "args": args}
+        claude = {"mcpServers": {"terndeck": dict(entry)}}
+        cursor = {"mcpServers": {"terndeck": dict(entry)}}
+        if args:
+            args_toml = ", ".join(f'"{a.replace(chr(92), "/")}"' for a in args)
+            codex = (f'[mcp_servers.terndeck]\ncommand = "{command.replace(chr(92), "/")}"\n'
+                     f"args = [{args_toml}]\n")
+        else:
+            codex = f'[mcp_servers.terndeck]\ncommand = "{command.replace(chr(92), "/")}"\n'
+        return {
+            "exe": exe,
+            "allow_writes": bool(self.settings.get("mcp_allow_writes")),
+            "claude_json": json.dumps(claude, indent=2),
+            "cursor_json": json.dumps(cursor, indent=2),
+            "codex_toml": codex,
+            "claude_path": r"%APPDATA%\Claude\claude_desktop_config.json",
+            "cursor_path": r"%USERPROFILE%\.cursor\mcp.json",
+            "codex_path": r"%USERPROFILE%\.codex\config.toml",
+        }
+
+    def _sync_proxy(self):
+        """Start or stop the smart-context proxy to match settings and server state."""
+        s = self.settings
+        want = bool(s.get("proxy_enabled") and self.process and self.ready and not self.stopping)
+        if want:
+            ok, msg = proxy.start_proxy(
+                int(s.get("proxy_port") or core.DEFAULT_PROXY_PORT),
+                int(s["port"]), s["api_key"], self.context_size(),
+                int(s.get("summary_at") or 90))
+            if not ok:
+                self.add_log(msg)
+                self.settings["proxy_enabled"] = False
+                self.notify("bad", "Smart context proxy", msg, app=True)
+            else:
+                proxy.update_settings(s["api_key"], self.context_size(),
+                                      int(s.get("summary_at") or 90), int(s["port"]))
+        else:
+            proxy.stop_proxy()
 
     def config(self):
         path, use_mtp = self.model_to_run()
@@ -592,6 +683,7 @@ class Controller:
             self.state.reset()
             if not self.testing:
                 self.test = ("Start the model, then press Test connection.", "unknown")
+            self._sync_proxy()
 
     def fail(self, text):
         self.status = (text, "bad")
@@ -602,6 +694,7 @@ class Controller:
     def shutdown(self):
         """Stop the server and let the laptop sleep again. Safe to call twice."""
         self.closing.set()
+        proxy.stop_proxy()
         if self.demo:
             return
         with self.lock:
@@ -893,11 +986,14 @@ class Controller:
         self.check_vision()         # so may the mmproj file
         if process is None or process is not self.process or self.stopping:
             return
+        was_ready = self.ready
         self.ready = health == "ready"
         if self.ready and not self._announced_ready:
             self._announced_ready = True
             self.notify("good", "Model ready", f"Context {self.context_size():,} tokens. "
                         "You can chat now.")
+        if self.ready != was_ready:
+            self._sync_proxy()
         if self.ready:
             extras = (", MTP on" if self.running_mtp else "") + \
                 (", Image input on" if self.running_vision else "")
@@ -952,8 +1048,8 @@ class Controller:
             port = self.active_config()[3]
             return {
                 "settings": {**{k: s[k] for k in ("server_exe", "model_dir", "model_name",
-                                                  "port", "context", "cache", "placement",
-                                                  "thinking", *CHECKS)},
+                                                  "port", "proxy_port", "context", "cache",
+                                                  "placement", "thinking", *CHECKS)},
                              "preset": core.profile_label(self.config()[2])},
                 "presets": list(core.PRESET_PROFILES),
                 "context_steps": list(core.CONTEXT_STEPS),
@@ -962,6 +1058,13 @@ class Controller:
                 "plan": self.memory_plan(),
                 "tools": self.tools_info(),
                 "projects": self.projects_info(),
+                "mcp": self.mcp_info(),
+                "proxy": {"enabled": bool(s.get("proxy_enabled")),
+                          "running": proxy.running(),
+                          "port": int(s.get("proxy_port") or core.DEFAULT_PROXY_PORT),
+                          "note": ("Point the other app to port "
+                                   f"{s.get('proxy_port') or core.DEFAULT_PROXY_PORT} "
+                                   "instead of 8080.")},
                 "context_shift": self.context_shift_info(),
                 "chat": {"memory_dir": self.memory_folder(), "auto_summary": s["auto_summary"],
                          "summary_at": s["summary_at"], "port": port,

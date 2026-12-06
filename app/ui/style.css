@@ -20,6 +20,8 @@ button.primary { background: var(--accent); border-color: var(--accent); }
 input, select { font: inherit; color: var(--text); background: var(--field);
   border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; flex: 1; min-width: 0; }
 input.short { flex: 0 0 110px; }
+textarea.snippet { width: 100%; flex: 1; min-height: 120px; resize: vertical; font: 12px Consolas, "Cascadia Mono", monospace;
+  color: var(--text); background: var(--field); border: 1px solid var(--line); border-radius: 6px; padding: 8px; }
 
 #menu { width: 168px; flex: none; background: var(--panel); border-right: 1px solid var(--line);
   display: flex; flex-direction: column; gap: 4px; padding: 12px 8px; }
@@ -166,7 +168,7 @@ body.no-anim .bar.slim i.indeterminate { width: 100%; opacity: .5; }
   .bar.slim i.indeterminate { width: 100%; opacity: .5; }
 }
 
-/* ---- TernDeck chat (beta) ---- */
+/* ---- Tern Harness (beta) ---- */
 #tc_wrap { flex: 1; min-height: 0; display: flex; }
 #tc_side { width: 240px; flex: none; display: flex; flex-direction: column; gap: 8px; padding: 10px;
   background: var(--panel); border-right: 1px solid var(--line); min-height: 0; }

@@ -33,7 +33,7 @@
 <nav id="menu">
   <div class="brand"><img src="logo.svg" alt="" class="logo"><span>TernDeck <small id="version"></small></span></div>
   <button class="tab active" data-page="chat">Chat</button>
-  <button class="tab" data-page="tchat">TernDeck chat <small>beta</small></button>
+  <button class="tab" data-page="tchat">Tern Harness <small>beta</small></button>
   <button class="tab" data-page="model">Model</button>
   <button class="tab" data-page="agents">Agents</button>
   <button class="tab" data-page="health">Health <span class="dot" id="health_dot"></span></button>
@@ -182,7 +182,11 @@
         <label class="switch"><input type="checkbox" id="context_shift"><span>Keep going when full (experimental)</span></label>
         <p id="context_shift_note" class="muted"></p>
       </div>
-      <label class="switch"><input type="checkbox" id="auto_summary"><span>TernDeck chat: save a summary to memory when the context is almost full</span></label>
+      <label class="switch"><input type="checkbox" id="proxy_enabled"><span>Smart context for other apps (experimental)</span></label>
+      <p id="proxy_note" class="muted">Off by default. When on and the model is running, TernDeck listens on a second port and summarises old messages when the context fills up. Point the other app to that port instead of 8080.</p>
+      <label for="proxy_port">Smart context port</label>
+      <div class="row"><input id="proxy_port" class="short" inputmode="numeric"></div>
+      <label class="switch"><input type="checkbox" id="auto_summary"><span>Tern Harness: save a summary to memory when the context is almost full</span></label>
       <p class="muted">After a reply, at 90% of the context, the model writes a short summary. The chat then goes on with it, so replies are never cut.</p>
       <label for="memory_dir">Memory folder (chats and memory.md)</label>
       <div class="row"><input id="memory_dir" readonly><button id="browse_memory">Browse</button><button id="open_memory">Open</button></div>
@@ -232,8 +236,8 @@
       <pre id="test_text" class="plain"></pre>
     </div>
     <div class="card">
-      <h2>TernDeck chat tools (beta)</h2>
-      <p class="muted">Tools are always available in TernDeck chat when the message needs them (search, pages, GitHub, files, downloads). Research mode has its own button.
+      <h2>Tern Harness tools (beta)</h2>
+      <p class="muted">Tools are always available in Tern Harness when the message needs them (search, pages, GitHub, files, downloads). Research mode has its own button.
         Web text is treated as untrusted. Writing a file and downloading a file always ask you first.</p>
       <label for="agent_folder">Fallback project folder (used for General chats; open projects use their own folder)</label>
       <div class="row"><input id="agent_folder" readonly placeholder="None chosen: file tools off in General"><button id="browse_agent">Browse</button></div>
@@ -249,6 +253,23 @@
       <div class="row"><input id="github_token" type="password" autocomplete="off" placeholder="Optional"></div>
       <div class="toolbar"><button id="search_test">Test search</button><button id="open_reports">Open reports folder</button></div>
       <pre id="search_text" class="plain"></pre>
+    </div>
+    <div class="card" id="mcp_card">
+      <h2>Connect other apps (MCP)</h2>
+      <p class="muted">Lets Claude Desktop, Cursor and Codex send a task to your local model and get a report back. Treat answers as untrusted help. The main TernDeck window must be running with the model started.</p>
+      <label>MCP program</label>
+      <div class="row"><input id="mcp_exe" readonly><button data-copy="mcp_exe">Copy</button></div>
+      <label class="switch"><input type="checkbox" id="mcp_allow_writes"><span>Allow other apps to write files</span></label>
+      <p class="muted">Off by default. Even with this on, the other app must also pass allow_writes and a project folder. Downloads through MCP are always denied.</p>
+      <label>Claude Desktop (<span id="mcp_claude_path"></span>)</label>
+      <div class="row"><textarea id="mcp_claude" class="snippet" readonly rows="8"></textarea></div>
+      <div class="toolbar"><button data-copy="mcp_claude">Copy Claude config</button></div>
+      <label>Cursor (<span id="mcp_cursor_path"></span>)</label>
+      <div class="row"><textarea id="mcp_cursor" class="snippet" readonly rows="8"></textarea></div>
+      <div class="toolbar"><button data-copy="mcp_cursor">Copy Cursor config</button></div>
+      <label>Codex (<span id="mcp_codex_path"></span>)</label>
+      <div class="row"><textarea id="mcp_codex" class="snippet" readonly rows="6"></textarea></div>
+      <div class="toolbar"><button data-copy="mcp_codex">Copy Codex config</button></div>
     </div>
   </section>
 

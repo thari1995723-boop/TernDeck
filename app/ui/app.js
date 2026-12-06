@@ -2,7 +2,7 @@
 // The page only shows what Python reports and sends button presses back (see app.py).
 const $ = (id) => document.getElementById(id);
 const LOG_LIMIT = 600;
-const CHECKS = ["mtp", "vision", "auto_summary", "keep_awake", "claude_simple", "notify_app", "notify_desktop", "animations", "context_shift"];
+const CHECKS = ["mtp", "vision", "auto_summary", "keep_awake", "claude_simple", "notify_app", "notify_desktop", "animations", "context_shift", "proxy_enabled", "mcp_allow_writes"];
 let api = null;
 let last = null;            // latest snapshot
 let logAfter = 0;
@@ -214,9 +214,12 @@ function render(data) {
   const presetOptions = data.presets.map((p) => [p, p]);
   if (!data.presets.includes(s.preset)) presetOptions.unshift([s.preset, s.preset]);
   fill($("preset"), presetOptions, s.preset);
-  contextSteps = data.context_steps;
-  $("context").max = contextSteps.length - 1;
-  if ($("context") !== document.activeElement) $("context").value = contextSteps.indexOf(s.context);
+  contextSteps = (data.plan && data.plan.allowed_steps && data.plan.allowed_steps.length)
+    ? data.plan.allowed_steps : data.context_steps;
+  $("context").max = Math.max(0, contextSteps.length - 1);
+  let ctxIndex = contextSteps.indexOf(s.context);
+  if (ctxIndex < 0) ctxIndex = contextSteps.length - 1;
+  if ($("context") !== document.activeElement) $("context").value = ctxIndex;
   showContext(s.context);
   fill($("cache"), data.cache_levels.map((c) => [c.key, c.label]), s.cache);
   fill($("placement"), [["auto", "Auto (recommended)"], ["gpu", "GPU (fast, needs free GPU memory)"],
@@ -224,6 +227,17 @@ function render(data) {
   text("plan_note", data.plan.message);
   color("plan_note", data.plan.level, "");
   field("port", s.port);
+  field("proxy_port", s.proxy_port);
+  if (data.proxy) text("proxy_note", data.proxy.note + (data.proxy.running ? " (proxy is running.)" : " (off until Start, or switch off.)"));
+  if (data.mcp) {
+    field("mcp_exe", data.mcp.exe);
+    text("mcp_claude_path", data.mcp.claude_path);
+    text("mcp_cursor_path", data.mcp.cursor_path);
+    text("mcp_codex_path", data.mcp.codex_path);
+    field("mcp_claude", data.mcp.claude_json);
+    field("mcp_cursor", data.mcp.cursor_json);
+    field("mcp_codex", data.mcp.codex_toml);
+  }
   for (const name of CHECKS) $(name).checked = s[name];
   field("memory_dir", data.chat.memory_dir);
   if (typeof TChat !== "undefined" && api) TChat.update(data);
@@ -398,13 +412,14 @@ function wire() {
     await api.set_value("context", contextSteps[Number($("context").value)]);
     $("context").blur();
   });
-  for (const id of ["model_name", "preset", "port", "cache", "placement"]) {
+  for (const id of ["model_name", "preset", "port", "proxy_port", "cache", "placement"]) {
     $(id).onchange = () => run(async () => {
       await api.set_value(id, $(id).value);
       $(id).blur();
     });
   }
   $("port").onkeydown = (e) => { if (e.key === "Enter") $("port").blur(); };
+  $("proxy_port").onkeydown = (e) => { if (e.key === "Enter") $("proxy_port").blur(); };
   for (const id of CHECKS) {
     $(id).onchange = () => run(() => api.set_value(id, $(id).checked));
   }

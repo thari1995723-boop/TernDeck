@@ -129,7 +129,7 @@ class Api:
         if folder:
             self._c.write_claude_folder(folder)
 
-    # TernDeck chat: saved chats and memory notes (plain files in the memory folder)
+    # Tern Harness: saved chats and memory notes (plain files in the memory folder)
     def chat_list(self):
         return self._c.chat_list()
 
@@ -296,6 +296,9 @@ def run():
 
 
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] in ("--mcp", "mcp"):
+        import mcp as mcp_server
+        raise SystemExit(mcp_server.main())
     if sys.platform == "win32" and getattr(sys, "frozen", False):
         # Stop the packaged app's DLL folder from affecting llama-server.exe.
         ctypes.windll.kernel32.SetDllDirectoryW(None)

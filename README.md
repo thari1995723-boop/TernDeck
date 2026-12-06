@@ -16,9 +16,10 @@ the PrismML build of `llama-server` (llama.cpp). Nothing leaves your PC: the mod
 
 ## What it does
 
-- **Chat inside the app.** "Chat" is the same page you get at `http://127.0.0.1:8080`. **TernDeck chat (beta)** is our own chat, see below.
+- **Chat inside the app.** "Chat" is the same page you get at `http://127.0.0.1:8080`. **Tern Harness (beta)** is our own chat, see below.
 - **One-click Start / Stop**, with loading steps while the model starts.
-- **Context slider** (8K to 64K) and **chat memory compression** (off, light q8, strong q4). TernDeck decides **automatically** whether the chat memory goes on the GPU (fast) or in RAM (slower) and tells you why. Quick presets are still there under Advanced.
+- **Context slider** (8K to 256K) and **chat memory compression** (off, light q8, strong q4). TernDeck decides **automatically** whether the chat memory goes on the GPU (fast) or in RAM (slower) and tells you why. Steps that need more RAM than your PC has are blocked. Quick presets are still there under Advanced.
+- **MCP** so Claude Desktop, Cursor and Codex can ask the local model (Agents page). **Smart context proxy** (experimental) for other apps that fill the context.
 - **Context used bar.** Warns you before the model's memory of the chat is full.
 - **Agents page.** Addresses and API key for OpenAI-style and Claude-style tools, a
   **Test connection** button (one question and one tool call), and a **Claude Code** setup.
@@ -39,7 +40,7 @@ the PrismML build of `llama-server` (llama.cpp). Nothing leaves your PC: the mod
   `Ternary-Bonsai-2.5-27B-mmproj-Q8_0.gguf` (0.63 GB) in the model folder. The vision part runs on the CPU.
   It cannot be used together with MTP. Tested by hand on one PC (see `docs/TESTING.md`).
 
-## TernDeck chat (beta)
+## Tern Harness (beta)
 
 A second chat tab, built into the app. It talks to the local model directly and keeps your chats as plain files:
 
@@ -51,6 +52,17 @@ A second chat tab, built into the app. It talks to the local model directly and 
 - **Research mode:** you give a topic, the model plans searches, reads pages and GitHub repositories, and writes a report with sources into the memory folder. It uses at most 10 searches and 15 pages. Check important facts yourself.
 - **Keep going when full** (Model page, experimental, off by default): starts the server with `--context-shift` so a full context drops the oldest half instead of stopping. The model may forget the oldest messages.
 - **Web search services** (Agents page): keyless (experimental, uses the optional [`ddgs`](https://pypi.org/project/ddgs/) library; it can be blocked), Tavily, Serper, Brave, Exa, Jina, or your own SearXNG. Free tiers change, so check each service's site.
+
+### Context up to 256K
+The model listing supports 256K tokens. On an 8 GB GPU, contexts above 64K put the chat memory in **RAM**, so replies are slower (about **9 to 10 tokens/s** at 64K in RAM on the test laptop, versus about **36** on the GPU). Suggest **q8** for 64K–128K and **q4** for 192K–256K. TernDeck blocks a slider step if chat memory + model + about 4 GB for Windows needs more RAM than the PC has.
+
+### MCP (other apps → local model)
+Agents page → **Connect other apps (MCP)**. Use **TernDeckMCP.exe** (built next to TernDeck.exe) or `python app.py --mcp`. Copy the snippet for Claude Desktop, Cursor or Codex. The main app must be running with the model Ready. Treat answers as untrusted help. Writes need the off-by-default switch plus `allow_writes` and a project folder; downloads are always denied through MCP.
+
+**Folders:** other apps can only use a `project_folder` that YOU added as a Tern Harness project (or set as the Agents folder), or a folder inside one. Folders like `.git`, `.vscode`, `.cursor`, `.github`, `.env` files and key files are never read or written by the tools. Writes also need the "Allow other apps to write files" switch. Downloads are always off through MCP.
+
+### Smart context proxy (experimental)
+Model page switch, off by default. When on, TernDeck listens on a second port (default **8081**) and summarises old messages when the prompt nears 90% of the context. Point the other app at that port instead of 8080.
 
 The classic chat stays as it was. See [docs/TESTING.md](docs/TESTING.md) for what is tested.
 
@@ -69,7 +81,7 @@ These use **demo data** (a "DEMO DATA" label is shown in the app). Real numbers 
 
 - Windows 11 (64-bit; Windows 10 should work but is not tested) with the Microsoft Edge **WebView2 Runtime** (included in Windows 11).
 - An **NVIDIA GPU** with about 8 GB of memory, and a current NVIDIA driver.
-- 16 GB RAM or more (32 GB recommended for the 32K and 64K presets).
+- 16 GB RAM or more (32 GB recommended; more helps for 128K–256K context).
 - About 8 GB of free disk space for the model and server.
 
 The Health page checks these for you and says **Good**, **May be slow** or **Not supported**.
@@ -133,12 +145,13 @@ cd app
 build.bat
 ```
 
-The program appears in `app\dist\TernDeck.exe`. To run without building:
+The programs appear in `app\dist\TernDeck.exe` and `app\dist\TernDeckMCP.exe`. To run without building:
 
 ```
 py -3 -m venv .venv
 .venv\Scripts\python.exe -m pip install -r requirements.txt
 .venv\Scripts\python.exe app.py
+.venv\Scripts\python.exe app.py --mcp
 ```
 
 Set `TERNDECK_DEMO=1` to fill the app with sample data (used for the screenshots above).

@@ -19,12 +19,16 @@ from pathlib import Path
 import psutil
 
 APP_NAME = "TernDeck"
-APP_VERSION = "7.0"
+APP_VERSION = "7.1"
 OLD_APP_NAME = "LocalModelPanel"     # earlier versions; their settings are copied over once
 MODEL_ALIAS = "bonsai"
 HOST = "127.0.0.1"          # this laptop only
 LARGE_MODEL_BYTES = 7.0e9   # likely tight on an 8 GB GPU
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+# Extra RAM kept free for Windows when judging big context steps (MiB).
+WINDOWS_RAM_MARGIN_MIB = 4096
+DEFAULT_PROXY_PORT = 8081
+GPU_CONTEXT_SOFT_MAX = 65536   # above this, cache is expected to live in RAM on 8 GB GPUs
 
 # name: (context tokens, keep the context cache on the GPU?)
 PRESETS = {
@@ -47,8 +51,10 @@ CACHE_TYPES = {
 MTP_FLAGS = ["--spec-type", "draft-mtp", "--spec-draft-n-max", "3",
              "--spec-draft-p-min", "0.1"]
 # ---- context slider, cache compression and automatic memory placement ----
-CONTEXT_STEPS = (8192, 16384, 24576, 32768, 40960, 49152, 57344, 65536)
-MAX_CONTEXT = 65536
+# Model listing: Ternary Bonsai 2.5 27B supports 256K (262144) context.
+CONTEXT_STEPS = (8192, 16384, 24576, 32768, 40960, 49152, 57344, 65536,
+                 98304, 131072, 196608, 262144)
+MAX_CONTEXT = 262144
 DEFAULT_CONTEXT = 32768
 THINKING_LEVELS = ("off", "low", "medium", "high")
 DEFAULT_THINKING = "medium"
@@ -83,7 +89,7 @@ def default_memory_dir() -> Path:
 
 def nearest_context(value) -> int:
     """The slider step closest to a number (default if it is not a number).
-    Never above MAX_CONTEXT (64K)."""
+    Never above MAX_CONTEXT (256K)."""
     try:
         number = int(value)
     except (TypeError, ValueError):
@@ -96,16 +102,80 @@ def kv_mib(context: int, cache: str) -> float:
     return context * KV_F16_MIB_PER_TOKEN * CACHE_LEVELS.get(cache, CACHE_LEVELS["f16"])[1] / 16
 
 
-def resolve_profile(context: int, cache: str, placement: str, vram_mib, model_bytes: int,
-                    mtp: bool = False) -> dict:
-    """Decide where the chat memory (KV cache) lives and say why, in plain words.
-    Returns {"context", "cache", "kv_on_gpu", "where", "level", "message"}."""
-    context = nearest_context(context)
+def ram_need_mib(context: int, cache: str, model_bytes: int) -> float:
+    """Estimated RAM needed for this context step: KV + model + Windows margin."""
+    return kv_mib(context, cache) + (model_bytes or 0) / 1048576 + WINDOWS_RAM_MARGIN_MIB
+
+
+def context_fits_ram(context: int, cache: str, model_bytes: int, ram_mib) -> bool:
+    """False when the step needs more RAM than the PC has (unknown RAM = allow)."""
+    if ram_mib is None:
+        return True
+    try:
+        total = float(ram_mib)
+    except (TypeError, ValueError):
+        return True
+    return ram_need_mib(context, cache, model_bytes) <= total
+
+
+def allowed_context_steps(cache: str, model_bytes: int, ram_mib) -> list:
+    """Slider steps that fit in system RAM for the chosen compression.
+    Always keeps at least the smallest step so the slider never empties."""
     cache = cache if cache in CACHE_LEVELS else DEFAULT_CACHE
+    allowed = [step for step in CONTEXT_STEPS
+               if context_fits_ram(step, cache, model_bytes, ram_mib)]
+    return allowed or [CONTEXT_STEPS[0]]
+
+
+def clamp_context_to_ram(context, cache: str, model_bytes: int, ram_mib) -> int:
+    """Nearest allowed step; falls back to the smallest step if none fit."""
+    step = nearest_context(context)
+    allowed = allowed_context_steps(cache, model_bytes, ram_mib)
+    if not allowed:
+        return CONTEXT_STEPS[0]
+    if step in allowed:
+        return step
+    # Pick the largest allowed step that is still <= the wanted one, else the smallest allowed.
+    below = [s for s in allowed if s <= step]
+    return below[-1] if below else allowed[0]
+
+
+def big_context_note(context: int, cache: str) -> str:
+    """Plain-words advice for contexts above 64K (RAM, speed, compression)."""
+    if context <= GPU_CONTEXT_SOFT_MAX:
+        return ""
+    tip = ("Above 64K the chat memory lives in RAM on this kind of laptop, so replies are slower "
+           "(about 9 to 10 tokens/s at 64K in RAM, versus about 36 on the GPU). ")
+    if context >= 196608:
+        tip += "For 192K and 256K, strong compression (q4) is suggested to save RAM. "
+    elif context >= 65536:
+        tip += "For 64K to 128K, light compression (q8) is suggested. "
+    if cache == "q4_0":
+        tip += "q4 lowers quality a little. "
+    return tip
+
+
+def resolve_profile(context: int, cache: str, placement: str, vram_mib, model_bytes: int,
+                    mtp: bool = False, ram_mib=None) -> dict:
+    """Decide where the chat memory (KV cache) lives and say why, in plain words.
+    Returns {"context", "cache", "kv_on_gpu", "where", "level", "message", "ram_ok", "ram_block"}."""
+    cache = cache if cache in CACHE_LEVELS else DEFAULT_CACHE
+    context = clamp_context_to_ram(context, cache, model_bytes, ram_mib)
     kv = kv_mib(context, cache)
     free = None
     if vram_mib:
         free = vram_mib - GPU_RESERVE_MIB - model_bytes / 1048576 - (MTP_EXTRA_MIB if mtp else 0) - kv
+    allowed = allowed_context_steps(cache, model_bytes, ram_mib)
+    ram_ok = context in allowed if allowed else True
+    ram_block = ""
+    if ram_mib is not None and allowed and max(CONTEXT_STEPS) not in allowed:
+        top = allowed[-1]
+        need = ram_need_mib(MAX_CONTEXT, cache, model_bytes)
+        ram_block = (f"Some larger context steps are blocked: they need more RAM than this PC has "
+                     f"(about {need / 1024:.1f} GB for 256K with this compression, "
+                     f"including the model and 4 GB for Windows; this PC has "
+                     f"{float(ram_mib) / 1024:.1f} GB). Largest step that fits: "
+                     f"{top // 1024}K.")
     if placement == "gpu":
         where = "gpu"
         if free is not None and free < 0:
@@ -127,10 +197,15 @@ def resolve_profile(context: int, cache: str, placement: str, vram_mib, model_by
         where, level = "ram", "watch"
         why = (f"Chat memory in RAM: slower. It needs about {kv / 1024:.1f} GB, "
                "too much for your GPU. A smaller context or more compression can bring it back to the GPU.")
+    why += big_context_note(context, cache)
     if cache == "q4_0":
         why += " Strong compression (q4) is not tested yet."
+    if ram_block and context == (allowed[-1] if allowed else context):
+        why = why + " " + ram_block
     return {"context": context, "cache": cache, "kv_on_gpu": where == "gpu",
-            "where": where, "level": level, "message": why}
+            "where": where, "level": level, "message": why.strip(),
+            "ram_ok": ram_ok, "ram_block": ram_block,
+            "allowed_steps": allowed}
 
 
 def profile_label(profile) -> str:
@@ -227,7 +302,9 @@ def load_settings() -> dict:
             "summary_at": 90, "keep_awake": True, "claude_simple": True,
             "notify_app": True, "notify_desktop": False, "animations": True,
             "context_shift": False, "thinking": DEFAULT_THINKING,
-            "projects": [], "active_project": ""}
+            "projects": [], "active_project": "",
+            "mcp_allow_writes": False,
+            "proxy_enabled": False, "proxy_port": DEFAULT_PROXY_PORT}
     saved_keys = set()
     try:
         saved = json.loads(settings_path().read_text(encoding="utf-8"))
@@ -254,6 +331,15 @@ def load_settings() -> dict:
         data["placement"] = "auto"
     if data.get("thinking") not in THINKING_LEVELS:
         data["thinking"] = DEFAULT_THINKING
+    data["mcp_allow_writes"] = bool(data.get("mcp_allow_writes"))
+    data["proxy_enabled"] = bool(data.get("proxy_enabled"))
+    try:
+        proxy_port = int(data.get("proxy_port") or DEFAULT_PROXY_PORT)
+    except (TypeError, ValueError):
+        proxy_port = DEFAULT_PROXY_PORT
+    if not (1024 <= proxy_port <= 65535) or proxy_port == int(data.get("port") or 8080):
+        proxy_port = DEFAULT_PROXY_PORT
+    data["proxy_port"] = proxy_port
     data["projects"] = live_projects(data.get("projects"))
     if data.get("active_project") not in {""} | {p["id"] for p in data["projects"]}:
         data["active_project"] = ""
@@ -542,8 +628,9 @@ def server_health(port: int) -> str:
 # ---------- agents ----------
 def reply_limit(context: int) -> int:
     """Longest reply Claude Code may ask for. Claude Code keeps this much of the context
-    free and compacts earlier when it is larger, so it stays small: 4096 up to 32K."""
-    return max(4096, context // 8)
+    free and compacts earlier when it is larger, so it stays small: 4096 up to 32K,
+    and is capped so huge contexts (128K+) do not ask for enormous replies."""
+    return min(8192, max(4096, min(context, 65536) // 8))
 
 
 def claude_env(port: int, api_key: str, context: int, simple: bool) -> dict:
